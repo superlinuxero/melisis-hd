@@ -135,11 +135,10 @@ ip = 0.0.0.0
 # Port where the honeypot will run; default is 22 since it simulates SSH  
 port = 22  
   
-# Modes range from 0 to 3 with the following behaviors:  
+# Supported modes: 0, 1 and 2
 # mode 0: extreme mode; bans the IP at any sign of connection  
 # mode 1: deceives scanners by behaving like a legitimate SSH server  
 # mode 2: allows access to a fake shell and blocks the IP after disconnection  
-# mode 3: similar to mode 2, but does not ban and uses social engineering  
 mode = 0
 ```
 ### Parameters
@@ -193,16 +192,6 @@ Defines the honeypot behavior.
 > Best balance between security and data collection
 
 ---
-
-##### Mode 3 — Social engineering
-
-- Similar to mode 2, with access to a fake shell
-- Does **not** ban the IP
-- Whenever a command is executed, returns an error indicating a missing 'SSH plugin'
-- Then suggests a (simulated) installation command
-
-> Goal: trick the attacker into executing commands outside the honeypot environment  
-> Use with caution — depends on attacker behavior and does not guarantee results
 
 ---
 

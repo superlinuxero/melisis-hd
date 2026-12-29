@@ -7,6 +7,8 @@ import (
 	"log"
 	"net"
 	"os"
+	"strconv"
+	"strings"
 
 	"github.com/fatih/color"
 	"golang.org/x/crypto/ssh"
@@ -96,9 +98,25 @@ func (app *ServerApp) loadConfig() error {
 		return app.createDefaultConfig(fullPath)
 	}
 
-	app.Config.BindIP = data.Section("conf").Key("ip").String()
-	app.Config.Port = data.Section("conf").Key("port").MustInt(22)
-	app.Config.RunningMode = ServerMode(data.Section("conf").Key("mode").MustInt(0))
+	conf := data.Section("conf")
+	app.Config.BindIP = conf.Key("ip").String()
+	app.Config.Port = conf.Key("port").MustInt(22)
+
+	if !conf.HasKey("mode") {
+		return fmt.Errorf("invalid configuration: missing conf.mode")
+	}
+	modeValue := strings.TrimSpace(conf.Key("mode").String())
+	if modeValue == "" {
+		return fmt.Errorf("invalid configuration: conf.mode is empty")
+	}
+	mode, err := strconv.Atoi(modeValue)
+	if err != nil {
+		return fmt.Errorf("invalid configuration: conf.mode %q is not an integer", modeValue)
+	}
+	app.Config.RunningMode = ServerMode(mode)
+	if err := validateServerMode(app.Config.RunningMode); err != nil {
+		return fmt.Errorf("invalid configuration: %w", err)
+	}
 	return nil
 }
 
@@ -113,7 +131,7 @@ func (app *ServerApp) createDefaultConfig(fullPath string) error {
 	}
 	defer file.Close()
 
-	_, err = file.Write([]byte("[conf]\n# Set the IP address of the network interface where you want to run the honeypot; you can keep 0.0.0.0\nip = 0.0.0.0\n\n# Port where the honeypot will run; default is 22 since it simulates SSH and is more convincing\nport = 22\n\n# Modes range from 0 to 3 with the following behaviors:\n# mode 0: extreme mode; bans the IP at any sign of connection to the honeypot port\n# mode 1: deceives scanners by behaving like a legitimate SSH server, but blocks the IP upon connection attempt\n# mode 2: allows access to a fake shell and blocks the IP after disconnection\n# mode 3: similar to mode 2, but does not ban; attempts to use social engineering to compromise the attacker's system\nmode = 0\n"))
+	_, err = file.Write([]byte("[conf]\n# Set the IP address of the network interface where you want to run the honeypot; you can keep 0.0.0.0\nip = 0.0.0.0\n\n# Supported modes: 0, 1 and 2\n# mode 0: extreme mode; bans the IP at any sign of connection to the honeypot port\n# mode 1: deceives scanners by behaving like a legitimate SSH server, but blocks the IP upon connection attempt\n# mode 2: allows access to a fake shell and blocks the IP after disconnection\nmode = 0\n"))
 
 	if err != nil {
 		return fmt.Errorf("error writing to file.d")

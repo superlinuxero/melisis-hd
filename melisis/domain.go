@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net"
 )
 
@@ -10,8 +11,14 @@ const (
 	HighProtection ServerMode = iota
 	FakeSSH
 	FakeShellMode
-	Troll
 )
+
+func validateServerMode(mode ServerMode) error {
+	if mode < HighProtection || mode > FakeShellMode {
+		return fmt.Errorf("invalid server mode %d: supported modes are 0, 1 and 2", mode)
+	}
+	return nil
+}
 
 type SystemMessages struct {
 	messages map[ServerMode]string
@@ -23,7 +30,6 @@ func NewSystemMessages() SystemMessages {
 			HighProtection: "Started in  highprotection mode.",
 			FakeSSH:        "Started in  fakessh mode.",
 			FakeShellMode:  "Started in  fakeshell mode.",
-			Troll:          "Started in  troll mode.",
 		},
 	}
 }

@@ -133,11 +133,10 @@ ip = 0.0.0.0
 # Port where the honeypot will run; default is 22 since it simulates SSH and is >
 port = 22
 
-# Modes range from 0 to 3 with the following behaviors:
+# Supported modes: 0, 1 and 2:
 # mode 0: extreme mode; bans the IP at any sign of connection to the honeypot po>
 # mode 1: deceives scanners by behaving like a legitimate SSH server, but blocks>
 # mode 2: allows access to a fake shell and blocks the IP after disconnection
-# mode 3: similar to mode 2, but does not ban; attempts to use social engineerin>
 mode = 0
 ```
 
@@ -189,15 +188,6 @@ Define o comportamento do honeypot.
 > Melhor equilíbrio entre segurança e coleta de dados
 
 ---
-
-#####  Mode 3 — Engenharia social
-- Similar ao modo 2, com acesso a um shell falso
-- Não realiza bloqueio de IP
-- Sempre que um comando é executado, retorna um erro indicando ausência de um 'plugin SSH'
-- Em seguida, sugere um comando de instalação (simulado)
-
-> Objetivo: induzir o atacante a executar comandos fora do ambiente do honeypot
-> Use com cautela — depende do comportamento do atacante e não garante resultados
 
 ## Configuração do Fail2Ban
 ### Arquivo: `/etc/fail2ban/jail.d/melisis.conf`
