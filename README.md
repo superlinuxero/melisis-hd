@@ -11,12 +11,21 @@ If you're curious to see the development process behind this tool, [click here](
 
 **Melisis** is an open-source honeypot that simulates an SSH service in order to detect, deceive, and block access from potential malicious actors.
 
+> Installation is temporarily disabled. The current setup.sh exits immediately
+> and does not download, install, configure, or start anything. Do not execute
+> the honeypot as root. A reviewed installer will be documented in a future
+> task.
+
 ---
 
 > The name **Melisis** is a wordplay involving **honey (mel)**, the song **Melissa** from **Fullmetal Alchemist**, and the name **Isis**, referencing the pianist **Isis Vasconcellos**, [reference](https://www.youtube.com/watch?v=VZ9tSbb1RiQ).
 ---
 
 ## Dependencies
+
+The runtime does not install, configure, check, or execute Fail2Ban. The future
+installer will document the required system packages and systemd integration
+separately.
 
 To run the honeypot, you need:
 
@@ -38,7 +47,7 @@ sudo apt install fail2ban wget curl -y
 ```
 Then run the installer:
 ```bash
- curl -sL https://raw.githubusercontent.com/MrZkexe/Melisis/refs/heads/main/setup.sh | sudo bash
+ ./setup.sh
 ```
 Or, if you prefer to clone manually:
 ```bash
@@ -57,7 +66,7 @@ sudo dnf install fail2ban wget curl -y
 
 Then:
 ```bash
-curl -sL https://raw.githubusercontent.com/MrZkexe/Melisis/refs/heads/main/setup.sh | sudo bash
+./setup.sh
 ```
 Or:
 ```bash
@@ -74,7 +83,7 @@ sudo pacman -Syu fail2ban wget curl
 ```
 Then:
 ```bash
-curl -sL https://raw.githubusercontent.com/MrZkexe/Melisis/refs/heads/main/setup.sh | sudo bash
+./setup.sh
 ```
 Or:
 ```bash
@@ -86,6 +95,10 @@ sudo ./setup.sh
 ---
 
 ## Enabling the Service
+
+Service installation and startup are currently disabled. Do not enable or start
+a service from this repository until the reviewed installer and systemd unit
+are implemented.
 
 After installation, you must enable and start the Melisis service using **systemd**:
 ```bash

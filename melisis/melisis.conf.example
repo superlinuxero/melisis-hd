@@ -1,0 +1,9 @@
+[conf]
+# IPv4 or IPv6 address to bind.
+ip = 0.0.0.0
+
+# TCP port, from 1 to 65535.
+port = 22
+
+# Supported modes: 0, 1 and 2.
+mode = 0

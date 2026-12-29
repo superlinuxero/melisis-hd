@@ -32,10 +32,15 @@ type ServerApp struct {
 }
 
 func main() {
+	if err := ensureNonRoot(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
 	app, err := initializeApp()
 	if err != nil {
 		app.printFatalError(err)
-		return
+		os.Exit(1)
 	}
 
 	app.Start()
@@ -60,13 +65,18 @@ func initializeApp() (ServerApp, error) {
 	}
 	app.Signer = signer
 
-	manager := DependencyManager{
-		Fail2BanBinary: "/usr/bin/fail2ban-client",
-		LogFilePath:    app.Logger.FilePath,
-		LogCommandPath: app.ShellCommandsLog,
-	}
+	return app, nil
+}
 
-	return app, manager.CheckAndInstall()
+func ensureNonRoot() error {
+	return validateIdentity(os.Getuid(), os.Geteuid())
+}
+
+func validateIdentity(realUID, effectiveUID int) error {
+	if realUID == 0 || effectiveUID == 0 {
+		return fmt.Errorf("Melisis refuses to run as root (real UID: %d, effective UID: %d)", realUID, effectiveUID)
+	}
+	return nil
 }
 
 func (app *ServerApp) generateKeys() (ssh.Signer, error) {
@@ -85,7 +95,6 @@ func (app *ServerApp) Start() {
 			return
 		}
 
-		app.checkPrivileges()
 		app.startListening()
 	}
 }
@@ -93,14 +102,31 @@ func (app *ServerApp) Start() {
 func (app *ServerApp) loadConfig() error {
 	fullPath := fmt.Sprintf("%s/%s", app.Config.Path, app.Config.Filename)
 	data, err := ini.Load(fullPath)
-
 	if err != nil {
-		return app.createDefaultConfig(fullPath)
+		return fmt.Errorf("cannot load configuration %q: %w", fullPath, err)
 	}
 
 	conf := data.Section("conf")
+	if !conf.HasKey("ip") {
+		return fmt.Errorf("invalid configuration: missing conf.ip")
+	}
 	app.Config.BindIP = conf.Key("ip").String()
-	app.Config.Port = conf.Key("port").MustInt(22)
+	if app.Config.BindIP == "" || net.ParseIP(app.Config.BindIP) == nil {
+		return fmt.Errorf("invalid configuration: conf.ip %q is not a valid IP address", app.Config.BindIP)
+	}
+
+	if !conf.HasKey("port") {
+		return fmt.Errorf("invalid configuration: missing conf.port")
+	}
+	portValue := strings.TrimSpace(conf.Key("port").String())
+	if portValue == "" {
+		return fmt.Errorf("invalid configuration: conf.port is empty")
+	}
+	port, err := strconv.Atoi(portValue)
+	if err != nil || port < 1 || port > 65535 {
+		return fmt.Errorf("invalid configuration: conf.port %q must be an integer from 1 to 65535", portValue)
+	}
+	app.Config.Port = port
 
 	if !conf.HasKey("mode") {
 		return fmt.Errorf("invalid configuration: missing conf.mode")
@@ -120,35 +146,8 @@ func (app *ServerApp) loadConfig() error {
 	return nil
 }
 
-func (app *ServerApp) createDefaultConfig(fullPath string) error {
-	if os.MkdirAll(app.Config.Path, 0655) != nil {
-		return fmt.Errorf("Error creating configuration directory.")
-	}
-
-	file, err := os.OpenFile(fullPath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0655)
-	if err != nil {
-		return fmt.Errorf("Error creating %s file.", fullPath)
-	}
-	defer file.Close()
-
-	_, err = file.Write([]byte("[conf]\n# Set the IP address of the network interface where you want to run the honeypot; you can keep 0.0.0.0\nip = 0.0.0.0\n\n# Supported modes: 0, 1 and 2\n# mode 0: extreme mode; bans the IP at any sign of connection to the honeypot port\n# mode 1: deceives scanners by behaving like a legitimate SSH server, but blocks the IP upon connection attempt\n# mode 2: allows access to a fake shell and blocks the IP after disconnection\nmode = 0\n"))
-
-	if err != nil {
-		return fmt.Errorf("error writing to file.d")
-	}
-	return fmt.Errorf("Configuration file created. Restart the application.")
-}
-
-func (app *ServerApp) checkPrivileges() {
-	if os.Getegid() == 0 {
-		color.Set(color.FgYellow)
-		log.Println("Warning, you are running as a superuser; I recommend using a separate user account for this purpose.")
-		color.Unset()
-	}
-}
-
 func (app *ServerApp) startListening() {
-	address := fmt.Sprintf("%s:%d", app.Config.BindIP, app.Config.Port)
+	address := net.JoinHostPort(app.Config.BindIP, strconv.Itoa(app.Config.Port))
 	listener, err := net.Listen("tcp", address)
 
 	if err != nil {
