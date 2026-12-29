@@ -29,6 +29,7 @@ type ServerApp struct {
 	ShellCommandsLog string
 	Messages         SystemMessages
 	Signer           ssh.Signer
+	Limiter          *ConnectionLimiter
 }
 
 func main() {
@@ -43,7 +44,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	app.Start()
+	if err := app.Start(); err != nil {
+		app.printFatalError(err)
+		os.Exit(1)
+	}
 }
 
 func initializeApp() (ServerApp, error) {
@@ -57,6 +61,7 @@ func initializeApp() (ServerApp, error) {
 		},
 		ShellCommandsLog: "/var/log/MelisisCommandsLog.txt",
 		Messages:         NewSystemMessages(),
+		Limiter:          NewConnectionLimiter(),
 	}
 
 	signer, err := app.generateKeys()
@@ -87,12 +92,11 @@ func (app *ServerApp) generateKeys() (ssh.Signer, error) {
 	return ssh.NewSignerFromKey(key)
 }
 
-func (app *ServerApp) Start() {
+func (app *ServerApp) Start() error {
 	for {
 		err := app.loadConfig()
 		if err != nil {
-			app.handleConfigError(err)
-			return
+			return err
 		}
 
 		app.startListening()
@@ -180,25 +184,33 @@ func (app *ServerApp) acceptConnections(listener net.Listener) {
 }
 
 func (app *ServerApp) routeConnection(connection net.Conn) {
+	sourceIP, admitted := app.Limiter.Admit(connection.RemoteAddr())
+	if !admitted {
+		connection.Close()
+		return
+	}
 	if app.Config.RunningMode == HighProtection {
 		shield := Shield{Connection: connection, Logger: app.Logger}
-		go shield.Activate()
+		go func() {
+			defer app.Limiter.Release(sourceIP)
+			shield.Activate()
+		}()
 		return
 	}
 
 	trap := Trap{
-		Connection: connection,
-		Mode:       app.Config.RunningMode,
-		Signer:     app.Signer,
-		Logger:     app.Logger,
+		Connection:     connection,
+		Mode:           app.Config.RunningMode,
+		Signer:         app.Signer,
+		Logger:         app.Logger,
+		CommandLogPath: app.ShellCommandsLog,
 	}
 
 	go func() {
+		defer app.Limiter.Release(sourceIP)
 		err := trap.HandleConnection()
 		if err != nil {
-			color.Set(color.FgRed)
 			log.Println(err)
-			color.Unset()
 		}
 	}()
 }
@@ -218,10 +230,5 @@ func (app *ServerApp) printFatalError(err error) {
 }
 
 func (app *ServerApp) handleConfigError(err error) {
-	color.Set(color.FgRed)
-	log.Println("Something went wrong.")
-	log.Println(err)
-	color.Set(color.FgYellow)
-	log.Printf("\n\nThe first execution must be done with the root user.\n\n")
-	color.Unset()
+	log.Printf("configuration error: %v", err)
 }

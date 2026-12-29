@@ -4,8 +4,6 @@ import (
 	"log"
 	"net"
 	"time"
-
-	"github.com/fatih/color"
 )
 
 type Shield struct {
@@ -30,13 +28,9 @@ func (shield Shield) Activate() error {
 }
 
 func (shield Shield) printError(err error) {
-	color.Set(color.FgWhite, color.Bold)
-	color.BgRGB(100, 0, 0).Println(err)
-	color.Unset()
+	log.Printf("ban event error: %v", err)
 }
 
 func (shield Shield) printSuccess(ip net.IP) {
-	color.Set(color.FgMagenta)
 	log.Printf("ban event recorded for IP: %s\n", ip)
-	color.Unset()
 }

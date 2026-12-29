@@ -19,3 +19,9 @@
 - Documented intended future permissions: root:root 0755 for the executable,
   root:melisis 0750 for configuration directories, root:melisis 0640 for
   configuration files, and root:melisis 0660 for log files.
+- Added bounded connection admission, SSH/session deadlines, authentication and
+  channel limits, and a 4096-byte shell command limit.
+- Corrected SSH lifecycle handling for repeated shell requests, additional
+  channels, request-draining goroutines and connection-slot release.
+- Added explicit ssh.ServerConfig authentication limits and removed shared
+  terminal color state from concurrent handlers.
