@@ -37,6 +37,6 @@ func (shield Shield) printError(err error) {
 
 func (shield Shield) printSuccess(ip net.IP) {
 	color.Set(color.FgMagenta)
-	log.Printf("IP: %s was successfully blocked.\n", ip)
+	log.Printf("ban event recorded for IP: %s\n", ip)
 	color.Unset()
 }

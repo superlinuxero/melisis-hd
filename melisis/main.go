@@ -101,9 +101,14 @@ func (app *ServerApp) Start() {
 
 func (app *ServerApp) loadConfig() error {
 	fullPath := fmt.Sprintf("%s/%s", app.Config.Path, app.Config.Filename)
-	data, err := ini.Load(fullPath)
+	configFile, err := openExistingRegularFile(fullPath, os.O_RDONLY)
 	if err != nil {
 		return fmt.Errorf("cannot load configuration %q: %w", fullPath, err)
+	}
+	defer configFile.Close()
+	data, err := ini.Load(configFile)
+	if err != nil {
+		return fmt.Errorf("cannot parse configuration %q: %w", fullPath, err)
 	}
 
 	conf := data.Section("conf")

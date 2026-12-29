@@ -7,7 +7,9 @@ import (
 	"math/rand"
 	"net"
 	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fatih/color"
@@ -57,7 +59,7 @@ func (trap Trap) verifyPassword(meta ssh.ConnMetadata, password []byte) (*ssh.Pe
 func (trap Trap) logLoginAttempt(meta ssh.ConnMetadata) {
 	clientIP := IPAddress{Address: meta.RemoteAddr()}.ExtractIP()
 	color.Set(color.FgHiYellow)
-	log.Printf("[LOG] user: %s ip: %s", meta.User(), clientIP)
+	log.Printf("[LOG] user: %s ip: %s", sanitizeLogField(meta.User(), maxUsernameLogLength), clientIP)
 	color.Unset()
 }
 
@@ -68,9 +70,12 @@ func (trap Trap) handleFailedHandshake() error {
 }
 
 func (trap Trap) Ban(ip net.IP, messages string) {
-	trap.Logger.RegisterBan(ip)
+	if err := trap.Logger.RegisterBan(ip); err != nil {
+		log.Printf("ban event failed: %v", err)
+		return
+	}
 	color.Set(color.FgWhite, color.Bold)
-	color.BgRGB(100, 0, 0).Println(messages)
+	color.BgRGB(100, 0, 0).Println("ban event recorded:", sanitizeLogField(messages, maxLogFieldLength))
 	color.Unset()
 }
 
@@ -164,12 +169,13 @@ func (session TerminalSession) handleRequestType(request *ssh.Request) {
 }
 
 type ShellEmulator struct {
-	Channel       ssh.Channel
-	User          string
-	Mode          ServerMode
-	ClientIP      IPAddress
-	Logger        BanLogger
-	CommandBuffer []byte
+	Channel        ssh.Channel
+	User           string
+	Mode           ServerMode
+	ClientIP       IPAddress
+	Logger         BanLogger
+	CommandLogPath string
+	CommandBuffer  []byte
 }
 
 func (emulator *ShellEmulator) Loop() {
@@ -253,33 +259,63 @@ func (emulator *ShellEmulator) executeCommand() {
 	emulator.writePrompt()
 }
 
-func (emulator *ShellEmulator) CommandLogger(command string) {
-	fileLog, err := os.OpenFile(
-		"/var/log/MelisisCommandsLog.txt",
-		os.O_APPEND|os.O_CREATE|os.O_WRONLY,
-		0666,
-	)
+const defaultCommandLogPath = "/var/log/MelisisCommandsLog.txt"
+
+func (emulator *ShellEmulator) CommandLogger(command string) error {
+	commandLogMu.Lock()
+	defer commandLogMu.Unlock()
+
+	path := emulator.CommandLogPath
+	if path == "" {
+		path = defaultCommandLogPath
+	}
+	fileLog, err := openExistingRegularFile(path, os.O_APPEND|os.O_WRONLY)
 	if err != nil {
-		log.Println("Error writing command in log")
-		return
+		return fmt.Errorf("cannot open command log: %w", err)
 	}
 
 	defer fileLog.Close()
 
 	termlog := io.MultiWriter(fileLog, os.Stdout)
-	logger := log.New(termlog, "", log.LstdFlags)
 	color.Set(color.FgMagenta)
+	defer color.Unset()
 
-	logger.Printf(
-		"IP address: %s used the command: %s",
-		emulator.ClientIP.ExtractIP(),
-		command,
-	)
-	color.Unset()
+	record := fmt.Sprintf("IP address: %s used the command: %s\n",
+		emulator.ClientIP.ExtractIP(), sanitizeLogField(command, maxCommandLogLength))
+	logger := log.New(termlog, "", log.LstdFlags)
+	if err := logger.Output(2, strings.TrimSuffix(record, "\n")); err != nil {
+		return fmt.Errorf("cannot write command log: %w", err)
+	}
+	return nil
+}
+
+const (
+	maxUsernameLogLength = 128
+	maxCommandLogLength  = 512
+	maxLogFieldLength    = 256
+)
+
+var commandLogMu sync.Mutex
+
+func sanitizeLogField(value string, maxLength int) string {
+	if maxLength < 2 {
+		return strconv.Quote("")
+	}
+	if len(value) > maxLength {
+		value = value[:maxLength]
+	}
+	quoted := strconv.Quote(value)
+	for len(quoted) > maxLength && len(value) > 0 {
+		value = value[:len(value)-1]
+		quoted = strconv.Quote(value)
+	}
+	return quoted
 }
 
 func (emulator *ShellEmulator) generateResponse(commandLine string) string {
-	emulator.CommandLogger(commandLine)
+	if err := emulator.CommandLogger(commandLine); err != nil {
+		log.Printf("command log failure: %v", err)
+	}
 	switch commandLine {
 	case "help":
 		return "\r\nThe help command was blocked in this installation; please read the manual on the Supla kernel website.\r\n"
@@ -307,10 +343,12 @@ func (emulator *ShellEmulator) writePrompt() {
 
 func (emulator *ShellEmulator) banAndDisconnect() {
 	targetIP := emulator.ClientIP.ExtractIP()
-	if emulator.Logger.RegisterBan(targetIP) == nil {
-		color.Set(color.FgWhite, color.Bold)
-		color.BgRGB(100, 0, 0).Printf("ip: %s blocked (disconnect)", targetIP)
-		color.Unset()
-		fmt.Printf("\n")
+	if err := emulator.Logger.RegisterBan(targetIP); err != nil {
+		log.Printf("ban event failure: %v", err)
+		return
 	}
+	color.Set(color.FgWhite, color.Bold)
+	color.BgRGB(100, 0, 0).Printf("ban event recorded for ip: %s (disconnect)", targetIP)
+	color.Unset()
+	fmt.Printf("\n")
 }

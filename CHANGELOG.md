@@ -12,3 +12,10 @@
 - Separated runtime from installation: Melisis refuses real or effective root,
   requires an existing valid configuration, and no longer manages Fail2Ban.
 - Retired the unsafe installer pending a reviewed implementation.
+- Secured runtime configuration and log file handling against symlinks and
+  non-regular files without creating missing files.
+- Sanitized logged usernames and commands, bounded logged fields, validated ban
+  IP addresses, and serialized concurrent log writes.
+- Documented intended future permissions: root:root 0755 for the executable,
+  root:melisis 0750 for configuration directories, root:melisis 0640 for
+  configuration files, and root:melisis 0660 for log files.

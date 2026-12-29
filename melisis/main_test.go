@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -88,6 +89,34 @@ func TestLoadConfigMissingFileDoesNotCreateConfiguration(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "missing.conf")); !os.IsNotExist(err) {
 		t.Fatal("loadConfig created a missing configuration file")
+	}
+}
+
+func TestLoadConfigRejectsSymlinkAndNonRegularFile(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target.conf")
+	if err := os.WriteFile(target, []byte("[conf]\nip = 127.0.0.1\nport = 22\nmode = 0\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link.conf")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	linkApp := ServerApp{Config: Configuration{Path: dir, Filename: "link.conf"}}
+	if err := linkApp.loadConfig(); err == nil {
+		t.Fatal("loadConfig accepted a symbolic link")
+	}
+	directoryApp := ServerApp{Config: Configuration{Path: dir, Filename: "."}}
+	if err := directoryApp.loadConfig(); err == nil {
+		t.Fatal("loadConfig accepted a directory")
+	}
+	fifo := filepath.Join(dir, "config.pipe")
+	if err := syscall.Mkfifo(fifo, 0600); err != nil {
+		t.Fatal(err)
+	}
+	fifoApp := ServerApp{Config: Configuration{Path: dir, Filename: "config.pipe"}}
+	if err := fifoApp.loadConfig(); err == nil {
+		t.Fatal("loadConfig accepted a FIFO")
 	}
 }
 
