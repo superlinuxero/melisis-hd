@@ -97,6 +97,34 @@ A instalação e a inicialização do serviço estão desativadas. Não habilite
 inicie um serviço a partir deste repositório até que o instalador e a unidade
 systemd revisados sejam implementados.
 
+### Hardening systemd proposto
+
+O repositório contém uma unidade proposta em systemd/melisis.service; ela não
+é instalada nem ativada por este projeto. Executa /usr/bin/melisis como
+melisis:melisis, somente com CAP_NET_BIND_SERVICE, NoNewPrivileges, proteção
+estrita do sistema de arquivos, rede IPv4/IPv6 e limites iniciais de 128 MiB
+de memória suave, 256 MiB de memória máxima, 50% de CPU, 128 tarefas e 1024
+descritores.
+
+Propriedades e modos esperados:
+
+- executável: root:root, 0755;
+- /etc/Melisis: root:melisis, 0750;
+- configuração: root:melisis, 0640;
+- ambos os logs: root:melisis, 0660.
+
+Os diretórios pai não podem ser graváveis por melisis. As regras ReadWritePaths
+específicas por arquivo não tornam a rotação de logs automaticamente segura: a
+substituição do inode pode interagir com as restrições do systemd. O arquivo
+rotacionado deve preservar propriedade, permissões e as garantias de arquivo
+regular sem symlink. A rotação deverá ser testada futuramente em uma VM Debian
+isolada.
+
+A unidade também aplica RestrictNamespaces, ProtectHostname, visibilidade
+invisível de processos, RemoveIPC e MemoryDenyWriteExecute, usando UMask 0077.
+MemoryDenyWriteExecute e ProtectProc devem ser validados no Debian 13 com o
+kernel e o binário Go finais. A saída é enviada explicitamente ao journald.
+
 Após a instalação, é necessário habilitar e iniciar o serviço do Melisis no **systemd**:
 ```bash
 sudo systemctl enable melisis  

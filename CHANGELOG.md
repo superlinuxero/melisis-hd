@@ -25,3 +25,7 @@
   channels, request-draining goroutines and connection-slot release.
 - Added explicit ssh.ServerConfig authentication limits and removed shared
   terminal color state from concurrent handlers.
+- Added a hardened, non-installed systemd unit with least privilege,
+  filesystem isolation and initial resource limits.
+- Added namespace, hostname, process-view, IPC and W^X systemd hardening;
+  tightened the service umask and explicitly routed output to journald.
