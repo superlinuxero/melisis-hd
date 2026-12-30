@@ -61,3 +61,43 @@ func TestCommandLoggerRejectsFIFOAndWriteFailure(t *testing.T) {
 		t.Fatal("missing command log was accepted")
 	}
 }
+
+func TestCommandLoggerReopensReplacementAfterRotation(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "commands.log")
+	if err := os.WriteFile(path, nil, 0660); err != nil {
+		t.Fatal(err)
+	}
+	emulator := ShellEmulator{
+		CommandLogPath: path,
+		ClientIP:       IPAddress{Address: &net.TCPAddr{IP: net.ParseIP("192.0.2.7")}},
+	}
+	if err := emulator.CommandLogger("first"); err != nil {
+		t.Fatal(err)
+	}
+	rotated := path + ".1"
+	if err := os.Rename(path, rotated); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, nil, 0660); err != nil {
+		t.Fatal(err)
+	}
+	if err := emulator.CommandLogger("second"); err != nil {
+		t.Fatal(err)
+	}
+	rotatedData, err := os.ReadFile(rotated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	activeData, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rotatedData), "first") ||
+		strings.Contains(string(rotatedData), "second") {
+		t.Fatalf("rotated command log changed unexpectedly: %q", rotatedData)
+	}
+	if !strings.Contains(string(activeData), "second") {
+		t.Fatalf("replacement command log did not receive the new record: %q", activeData)
+	}
+}

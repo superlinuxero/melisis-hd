@@ -1,0 +1,17 @@
+/var/log/melisis/ban.log /var/log/melisis/commands.log {
+    weekly
+    rotate 4
+    maxsize 50M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    nodateext
+    create 0660 root melisis
+    nosharedscripts
+    postrotate
+        set -eu
+        chmod 0600 "$2"
+        chown root:root "$2"
+    endscript
+}

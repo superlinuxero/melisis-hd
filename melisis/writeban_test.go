@@ -51,6 +51,42 @@ func TestRegisterBanRejectsMissingSymlinkAndNonRegularFiles(t *testing.T) {
 	}
 }
 
+func TestRegisterBanReopensReplacementAfterRotation(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "ban.log")
+	if err := os.WriteFile(path, nil, 0660); err != nil {
+		t.Fatal(err)
+	}
+	logger := BanLogger{FilePath: path}
+	if err := logger.RegisterBan(testIP()); err != nil {
+		t.Fatal(err)
+	}
+	rotated := path + ".1"
+	if err := os.Rename(path, rotated); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, nil, 0660); err != nil {
+		t.Fatal(err)
+	}
+	if err := logger.RegisterBan(net.ParseIP("192.0.2.2")); err != nil {
+		t.Fatal(err)
+	}
+	rotatedData, err := os.ReadFile(rotated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	activeData, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(rotatedData), "[BAN_MELISIS]") != 1 {
+		t.Fatalf("rotated log changed after replacement: %q", rotatedData)
+	}
+	if !strings.Contains(string(activeData), "192.0.2.2") {
+		t.Fatalf("replacement log did not receive the new record: %q", activeData)
+	}
+}
+
 func TestRegisterBanConcurrentWritesRemainComplete(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ban.log")
 	if err := os.WriteFile(path, nil, 0660); err != nil {

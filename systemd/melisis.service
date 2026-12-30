@@ -39,8 +39,8 @@ SystemCallArchitectures=native
 RestrictAddressFamilies=AF_INET AF_INET6
 LimitCORE=0
 
-ReadOnlyPaths=/etc/Melisis/melisis.conf
-ReadWritePaths=/var/log/Melisis.txt /var/log/MelisisCommandsLog.txt
+ReadOnlyPaths=/etc/melisis/melisis.conf
+ReadWritePaths=/var/log/melisis
 
 MemoryHigh=128M
 MemoryMax=256M

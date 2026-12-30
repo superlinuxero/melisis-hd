@@ -109,7 +109,7 @@ descritores.
 Propriedades e modos esperados:
 
 - executável: root:root, 0755;
-- /etc/Melisis: root:melisis, 0750;
++ /etc/melisis: root:melisis, 0750;
 - configuração: root:melisis, 0640;
 - ambos os logs: root:melisis, 0660.
 
@@ -152,9 +152,9 @@ sudo systemctl stop melisis
 
 Após a instalação, os seguintes arquivos serão criados:
 
-- `/etc/Melisis/melisis.conf` → **Configuração do honeypot**
-- `/var/log/Melisis.txt` → **Log de bloqueios**
-- `/var/log/MelisisCommandsLog.txt` -> **Log dos comandos na shellfake**
++ `/etc/melisis/melisis.conf` → **Configuração do honeypot**
++ `/var/log/melisis/ban.log` → **Log de bloqueios**
++ `/var/log/melisis/commands.log` -> **Log dos comandos na shellfake**
 - `/etc/fail2ban/jail.d/melisis.conf` → **Regras de bloqueio**
 - `/etc/fail2ban/filter.d/melisis.conf` → **Filtro utilizado pelo fail2ban**
 
@@ -164,7 +164,7 @@ Após a instalação, os seguintes arquivos serão criados:
 
 ## Configuração do Melisis
 
-### Arquivo: `/etc/Melisis/melisis.conf`
+### Arquivo: `/etc/melisis/melisis.conf`
 ```yaml
 [conf]
 # Set the IP address of the network interface where you want to run the honeypot>
@@ -235,7 +235,7 @@ Define o comportamento do honeypot.
 [melisis]
 enabled = false
 filter = melisis
-logpath = /var/log/Melisis.txt
+logpath = /var/log/melisis/ban.log
 backend = polling
 usedns = no
 maxretry = 3
@@ -287,7 +287,7 @@ endereços administrativos confiáveis.
 Acompanhar logs em tempo real:
 IPs que foram banidos
 ```bash
-tail -f /var/log/Melisis.txt
+tail -f /var/log/melisis/ban.log
 ```
 Ver IPs banidos atuais:
 ```bash
@@ -295,7 +295,7 @@ sudo fail2ban-client status melisis
 ```
 Ver tentativas de comandos
 ```bash
-tail -f /var/log/MelisisCommandsLog.txt
+tail -f /var/log/melisis/commands.log
 ```
 Todos o logs em tempo real
 ```bash

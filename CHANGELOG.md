@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Standardized runtime paths under /etc/melisis and /var/log/melisis.
+- Added the logrotate/melisis template with weekly rotation, four numbered
+  rotations, 50 MiB size threshold, compression and secure rotated-file modes.
+
 - Validated the timestamp-aware Fail2Ban filter against Fail2Ban 1.1.0 on
   Debian 13. The filter requires an explicit RFC3339 UTC datepattern.
 

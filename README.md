@@ -111,8 +111,8 @@ soft memory, 256 MiB hard memory, 50% CPU, 128 tasks and 1024 file descriptors.
 Expected ownership and modes are:
 
 - executable: root:root, 0755;
-- /etc/Melisis: root:melisis, 0750;
-- /etc/Melisis/melisis.conf: root:melisis, 0640;
++ /etc/melisis: root:melisis, 0750;
++ /etc/melisis/melisis.conf: root:melisis, 0640;
 - both log files: root:melisis, 0660.
 
 The parent directories must not be writable by melisis. The file-specific
@@ -153,9 +153,9 @@ sudo systemctl stop melisis
 
 After installation, the following files will be created:
 
-- `/etc/Melisis/melisis.conf` → **Honeypot configuration**
-- `/var/log/Melisis.txt` → **Block logs**
-- `/var/log/MelisisCommandsLog.txt` -> **Command log from the fake shell**
++ `/etc/melisis/melisis.conf` → **Honeypot configuration**
++ `/var/log/melisis/ban.log` → **Block logs**
++ `/var/log/melisis/commands.log` -> **Command log from the fake shell**
 - `/etc/fail2ban/jail.d/melisis.conf` → **Ban rules**
 - `/etc/fail2ban/filter.d/melisis.conf` → **Filter used by fail2ban**
 
@@ -165,7 +165,7 @@ After installation, the following files will be created:
 
 ## Melisis Configuration
 
-### File: `/etc/Melisis/melisis.conf`
+### File: `/etc/melisis/melisis.conf`
 ```yaml
 [conf]  
 # Set the IP address of the network interface where you want to run the honeypot  
@@ -241,7 +241,7 @@ Defines the honeypot behavior.
 [melisis]
 enabled = false
 filter = melisis
-logpath = /var/log/Melisis.txt
+logpath = /var/log/melisis/ban.log
 backend = polling
 usedns = no
 maxretry = 3
@@ -295,7 +295,7 @@ Follow logs in real time:
 Banned IPs
 
 ```
-tail -f /var/log/Melisis.txt
+tail -f /var/log/melisis/ban.log
 ```
 
 View currently banned IPs
@@ -307,7 +307,7 @@ sudo fail2ban-client status melisis
 View command attempts
 
 ```
-tail -f /var/log/MelisisCommandsLog.txt
+tail -f /var/log/melisis/commands.log
 ```
 
 All logs in real time
