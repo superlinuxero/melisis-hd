@@ -1,15 +1,14 @@
 [Unit]
-Description=Melisis SSH honeypot
-Documentation=https://github.com/MrZkexe/Melisis
+Description=Melisis-HD SSH honeypot
 After=network.target
 StartLimitIntervalSec=60s
 StartLimitBurst=5
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/melisis
-User=melisis
-Group=melisis
+ExecStart=/usr/local/bin/melisis-hd
+User=melisis-hd
+Group=melisis-hd
 
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
@@ -39,8 +38,8 @@ SystemCallArchitectures=native
 RestrictAddressFamilies=AF_INET AF_INET6
 LimitCORE=0
 
-ReadOnlyPaths=/etc/melisis/melisis.conf
-ReadWritePaths=/var/log/melisis
+ReadOnlyPaths=/etc/melisis-hd/melisis.conf
+ReadWritePaths=/var/log/melisis-hd
 
 MemoryHigh=128M
 MemoryMax=256M

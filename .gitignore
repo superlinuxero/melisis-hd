@@ -1,0 +1,33 @@
+# Go build and test outputs
+/melisis/melisis
+/melisis/*.test
+/melisis/coverage.out
+/melisis/coverage.html
+
+# Release artifacts
+/bin/
+/dist/
+/build/
+*.tar.gz
+SHA256SUMS
+
+# Runtime files and local configuration
+*.log
+*.pid
+.env
+.env.*
+!.env.example
+/etc/
+/var/
+melisis.conf
+melisis.conf.local
+
+# Temporary and editor files
+*.tmp
+*.swp
+*~
+.DS_Store
+.idea/
+.vscode/
+
+/melisis/melisis-hd

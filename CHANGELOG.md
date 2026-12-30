@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Standardized runtime paths under /etc/melisis and /var/log/melisis.
-- Added the logrotate/melisis template with weekly rotation, four numbered
+- Renamed the public project to melisis-hd and standardized runtime paths under
+  /etc/melisis-hd and /var/log/melisis-hd.
+- Added the logrotate/melisis-hd template with weekly rotation, four numbered
   rotations, 50 MiB size threshold, compression and secure rotated-file modes.
 
 - Validated the timestamp-aware Fail2Ban filter against Fail2Ban 1.1.0 on

@@ -358,7 +358,7 @@ func (emulator *ShellEmulator) executeCommand() {
 	emulator.writePrompt()
 }
 
-const defaultCommandLogPath = "/var/log/melisis/commands.log"
+const defaultCommandLogPath = "/var/log/melisis-hd/commands.log"
 
 func (emulator *ShellEmulator) CommandLogger(command string) error {
 	commandLogMu.Lock()

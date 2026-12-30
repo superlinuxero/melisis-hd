@@ -14,12 +14,12 @@ printf 'ban-record-1\n' > "$log_directory/ban.log"
 : > "$log_directory/commands.log"
 
 configuration="$temporary_directory/melisis"
-sed "s#/var/log/melisis#$log_directory#g" logrotate/melisis > "$configuration"
+sed "s#/var/log/melisis-hd#$log_directory#g" logrotate/melisis-hd > "$configuration"
 if [ "$(id -u)" -ne 0 ]; then
     current_uid=$(id -u)
     current_gid=$(id -g)
     sed -i \
-        -e "s/create 0660 root melisis/create 0660 $current_uid $current_gid/" \
+        -e "s/create 0660 root melisis-hd/create 0660 $current_uid $current_gid/" \
         -e "s/chown root:root/chown $current_uid:$current_gid/" "$configuration"
 fi
 

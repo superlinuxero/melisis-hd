@@ -29,7 +29,7 @@ if [ "$synthetic_count" != 6 ]; then
     exit 1
 fi
 
-filter_path=${1:-fail2ban/filter.d/melisis.conf}
+filter_path=${1:-fail2ban/filter.d/melisis-hd.conf}
 if ! command -v fail2ban-regex >/dev/null 2>&1; then
     echo "fail2ban-regex is required" >&2
     exit 127

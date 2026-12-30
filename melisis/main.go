@@ -53,13 +53,13 @@ func main() {
 func initializeApp() (ServerApp, error) {
 	app := ServerApp{
 		Config: Configuration{
-			Path:     "/etc/melisis",
+			Path:     "/etc/melisis-hd",
 			Filename: "melisis.conf",
 		},
 		Logger: BanLogger{
-			FilePath: "/var/log/melisis/ban.log",
+			FilePath: "/var/log/melisis-hd/ban.log",
 		},
-		ShellCommandsLog: "/var/log/melisis/commands.log",
+		ShellCommandsLog: "/var/log/melisis-hd/commands.log",
 		Messages:         NewSystemMessages(),
 		Limiter:          NewConnectionLimiter(),
 	}

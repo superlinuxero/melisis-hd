@@ -1,4 +1,4 @@
-/var/log/melisis/ban.log /var/log/melisis/commands.log {
+/var/log/melisis-hd/ban.log /var/log/melisis-hd/commands.log {
     weekly
     rotate 4
     maxsize 50M
@@ -7,7 +7,7 @@
     compress
     delaycompress
     nodateext
-    create 0660 root melisis
+    create 0660 root melisis-hd
     nosharedscripts
     postrotate
         set -eu
