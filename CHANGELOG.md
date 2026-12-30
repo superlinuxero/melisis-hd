@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Validated the timestamp-aware Fail2Ban filter against Fail2Ban 1.1.0 on
+  Debian 13. The filter requires an explicit RFC3339 UTC datepattern.
+
 - Removed the unsafe retired mode and its social-engineering response.
 - Added strict validation for supported modes 0, 1 and 2.
 - Removed plaintext password logging.
@@ -27,5 +30,7 @@
   terminal color state from concurrent handlers.
 - Added a hardened, non-installed systemd unit with least privilege,
   filesystem isolation and initial resource limits.
+- Added timestamped UTC RFC3339 ban records and repository Fail2Ban filter/jail
+  templates with disabled-by-default policy.
 - Added namespace, hostname, process-view, IPC and W^X systemd hardening;
   tightened the service umask and explicitly routed output to journald.

@@ -238,14 +238,16 @@ Defines the honeypot behavior.
 
 ### File: `/etc/fail2ban/jail.d/melisis.conf`
 ```yaml
-[melisis]    
-enabled = true    
-filter = melisis    
-logpath = /var/log/Melisis.txt    
-maxretry = 1    
-findtime = 5m    
-bantime = 5d    
-action = iptables-allports[name=MelisisHoneypot]
+[melisis]
+enabled = false
+filter = melisis
+logpath = /var/log/Melisis.txt
+backend = polling
+usedns = no
+maxretry = 3
+findtime = 5m
+bantime = 24h
+action = iptables-allports[name=MelisisHoneypot, chain=INPUT, protocol=all]
 ```
 ---
 
@@ -260,6 +262,31 @@ action = iptables-allports[name=MelisisHoneypot]
 - `action` → type of block (all ports)
 
 ---
+
+## Fail2Ban deployment notes
+
+The repository jail template is disabled by default. It uses backend=polling,
+usedns=no, maxretry=3, findtime=5m, bantime=24h and the INPUT-chain
+iptables-allports action with protocol=all.
+
+The filter was validated with Fail2Ban 1.1.0 on Debian 13 and requires its
+explicit RFC3339 UTC datepattern for compatibility. Configure ignoreip locally
+for trusted administrative addresses.
+
+Melisis writes UTC RFC3339 records:
+
+2026-12-30T06:15:32Z [BAN_MELISIS] IP: 192.0.2.15
+
+maxretry counts logged ban events, not individual SSH password attempts.
+Historical undated logs are preserved and are not treated as new events; no
+automatic migration is performed. Debian 13 commonly uses iptables-nft with
+nf_tables. Native nftables administrators may override the action with a
+locally supported Fail2Ban action; protocol=all behavior depends on that
+action. Melisis never executes firewall commands and never receives
+CAP_NET_ADMIN.
+
+Log rotation must preserve ownership, modes and regular-file/non-symlink
+properties. Replacing an inode may interact with systemd ReadWritePaths.
 
 ## Monitoring
 

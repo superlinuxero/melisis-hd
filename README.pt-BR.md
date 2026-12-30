@@ -232,14 +232,16 @@ Define o comportamento do honeypot.
 ## Configuração do Fail2Ban
 ### Arquivo: `/etc/fail2ban/jail.d/melisis.conf`
 ```yaml
-[melisis]  
-enabled = true  
-filter = melisis  
-logpath = /var/log/Melisis.txt  
-maxretry = 1  
-findtime = 5m  
-bantime = 5d  
-action = iptables-allports[name=MelisisHoneypot]
+[melisis]
+enabled = false
+filter = melisis
+logpath = /var/log/Melisis.txt
+backend = polling
+usedns = no
+maxretry = 3
+findtime = 5m
+bantime = 24h
+action = iptables-allports[name=MelisisHoneypot, chain=INPUT, protocol=all]
 ```
 ---
 
@@ -255,7 +257,32 @@ action = iptables-allports[name=MelisisHoneypot]
 
 ---
 
+## Notas de implantação do Fail2Ban
+
+O template do jail fica desativado por padrão. Usa backend=polling, usedns=no,
+maxretry=3, findtime=5m, bantime=24h e a ação iptables-allports na cadeia
+INPUT com protocol=all.
+
+O Melisis grava eventos UTC em RFC3339:
+
+2026-12-30T06:15:32Z [BAN_MELISIS] IP: 192.0.2.15
+
+maxretry conta eventos de ban gravados, não tentativas individuais de senha.
+Logs antigos sem data são preservados e não são tratados como novos eventos;
+nenhuma migração automática é realizada. O Debian 13 normalmente usa
+iptables-nft com nf_tables. Em instalações nftables nativas, o administrador
+pode substituir a ação por uma ação Fail2Ban compatível. O Melisis nunca
+executa comandos de firewall nem recebe CAP_NET_ADMIN.
+
+A rotação deve preservar propriedade, modos e as garantias de arquivo regular
+sem symlink. A substituição do inode pode interagir com ReadWritePaths do
+systemd.
+
 ## Monitoramento
+
+O filtro foi validado com Fail2Ban 1.1.0 no Debian 13 e requer um datepattern
+UTC RFC3339 explícito para compatibilidade. Configure ignoreip localmente para
+endereços administrativos confiáveis.
 
 Acompanhar logs em tempo real:
 IPs que foram banidos

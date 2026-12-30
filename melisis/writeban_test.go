@@ -4,10 +4,12 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 )
 
 func TestRegisterBanRejectsInvalidIP(t *testing.T) {
@@ -72,6 +74,74 @@ func TestRegisterBanConcurrentWritesRemainComplete(t *testing.T) {
 	}
 	if count := strings.Count(string(data), "[BAN_MELISIS] IP: 192.0.2.1\n"); count != writers {
 		t.Fatalf("got %d complete ban records, want %d", count, writers)
+	}
+}
+
+func TestRegisterBanTimestampAndIPv6(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ban.log")
+	if err := os.WriteFile(path, nil, 0660); err != nil {
+		t.Fatal(err)
+	}
+	if err := (BanLogger{FilePath: path}).RegisterBan(net.ParseIP("2001:db8::1")); err != nil {
+		t.Fatal(err)
+	}
+	line, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.SplitN(strings.TrimSpace(string(line)), " ", 2)
+	if len(parts) != 2 {
+		t.Fatalf("invalid record structure: %q", line)
+	}
+	if _, err := time.Parse(time.RFC3339, parts[0]); err != nil {
+		t.Fatalf("invalid RFC3339 timestamp: %v", err)
+	}
+	if parts[1] != "[BAN_MELISIS] IP: 2001:db8::1" {
+		t.Fatalf("unexpected IPv6 record: %q", parts[1])
+	}
+}
+
+func TestBanRecordTimestampOrderingAndShape(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ban.log")
+	if err := os.WriteFile(path, nil, 0660); err != nil {
+		t.Fatal(err)
+	}
+	logger := BanLogger{FilePath: path}
+	if err := logger.RegisterBan(net.ParseIP("192.0.2.1")); err != nil {
+		t.Fatal(err)
+	}
+	firstTime := time.Now().UTC()
+	if err := logger.RegisterBan(net.ParseIP("192.0.2.2")); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("got %d records, want 2", len(lines))
+	}
+	recordPattern := regexp.MustCompile("^\\d{4}-\\d{2}-\\d{2}T[^ ]+Z \\[BAN_MELISIS\\] IP: (?:\\d{1,3}\\.){3}\\d{1,3}$")
+	var previous time.Time
+	for _, line := range lines {
+		if !recordPattern.MatchString(line) {
+			t.Fatalf("malformed ban record: %q", line)
+		}
+		timestamp, parseErr := time.Parse(time.RFC3339, strings.SplitN(line, " ", 2)[0])
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+		if !previous.IsZero() && timestamp.Before(previous) {
+			t.Fatalf("timestamps are out of order")
+		}
+		previous = timestamp
+	}
+	if previous.Before(firstTime.Add(-time.Second)) {
+		t.Fatalf("record timestamp predates registration")
+	}
+	if recordPattern.MatchString("2026-12-30T06:15:32Z [BAN_MELISIS] IP: forged") {
+		t.Fatal("forged record matched")
 	}
 }
 

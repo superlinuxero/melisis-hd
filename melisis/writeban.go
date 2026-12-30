@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"sync"
+	"time"
 )
 
 type BanLogger struct {
@@ -14,7 +15,8 @@ type BanLogger struct {
 var banLogMu sync.Mutex
 
 func (logger BanLogger) RegisterBan(ip net.IP) error {
-	if ip == nil || net.ParseIP(ip.String()) == nil {
+	canonicalIP := canonicalIP(ip)
+	if canonicalIP == "" {
 		return fmt.Errorf("refusing ban event for invalid IP address")
 	}
 
@@ -27,7 +29,24 @@ func (logger BanLogger) RegisterBan(ip net.IP) error {
 	}
 	defer file.Close()
 
-	return logger.writeRecord(file, ip)
+	return logger.writeRecord(file, canonicalIP)
+}
+
+func canonicalIP(ip net.IP) string {
+	if ip == nil {
+		return ""
+	}
+	parsed := net.ParseIP(ip.String())
+	if parsed == nil {
+		return ""
+	}
+	if ipv4 := parsed.To4(); ipv4 != nil {
+		return ipv4.String()
+	}
+	if ipv6 := parsed.To16(); ipv6 != nil {
+		return ipv6.String()
+	}
+	return ""
 }
 
 func (logger BanLogger) openLogFile() (*os.File, error) {
@@ -38,8 +57,9 @@ func (logger BanLogger) openLogFile() (*os.File, error) {
 	return file, nil
 }
 
-func (logger BanLogger) writeRecord(file *os.File, ip net.IP) error {
-	record := fmt.Sprintf("[BAN_MELISIS] IP: %s\n", ip)
+func (logger BanLogger) writeRecord(file *os.File, ip string) error {
+	record := fmt.Sprintf("%s [BAN_MELISIS] IP: %s\n",
+		time.Now().UTC().Format(time.RFC3339), ip)
 	if _, err := file.WriteString(record); err != nil {
 		return fmt.Errorf("cannot write ban event: %w", err)
 	}
