@@ -1,3 +1,4 @@
+// domain_test.go verifies supported operating modes and rejects retired values.
 package main
 
 import "testing"

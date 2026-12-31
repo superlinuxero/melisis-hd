@@ -1,3 +1,5 @@
+// honeypot.go implements the SSH trap lifecycle and isolated fake shell.
+// It never executes client commands and coordinates all connection goroutines.
 package main
 
 import (
@@ -15,6 +17,7 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+// Trap owns one accepted connection and its bounded SSH session resources.
 type Trap struct {
 	Connection     net.Conn
 	Mode           ServerMode
@@ -27,6 +30,7 @@ type Trap struct {
 	CommandLogPath string
 }
 
+// trapState serializes counters and waits for shell workers during shutdown.
 type trapState struct {
 	mu           sync.Mutex
 	authCount    int
@@ -35,6 +39,7 @@ type trapState struct {
 }
 
 func (trap Trap) HandleConnection() error {
+	// Apply handshake/session deadlines and wait for every worker before return.
 	if trap.state == nil {
 		trap.state = &trapState{}
 	}
@@ -81,6 +86,7 @@ func (trap Trap) HandleConnection() error {
 }
 
 func (trap Trap) buildSSHConfig() *ssh.ServerConfig {
+	// Configure password behavior and the hard authentication-attempt limit.
 	config := &ssh.ServerConfig{
 		ServerVersion:    "SSH-2.0-OpenSSH_8.4p1 Debian-5",
 		PasswordCallback: trap.verifyPassword,
@@ -91,6 +97,7 @@ func (trap Trap) buildSSHConfig() *ssh.ServerConfig {
 }
 
 func (trap Trap) verifyPassword(meta ssh.ConnMetadata, password []byte) (*ssh.Permissions, error) {
+	// Count attempts without logging password bytes; fake authentication is mode-dependent.
 	if trap.state == nil {
 		trap.state = &trapState{}
 	}
@@ -122,12 +129,14 @@ func (trap Trap) logLoginAttempt(meta ssh.ConnMetadata) {
 }
 
 func (trap Trap) handleFailedHandshake() error {
+	// Failed negotiation records the applicable validated ban event.
 	clientIP := IPAddress{Address: trap.Connection.RemoteAddr()}.ExtractIP()
 	trap.Ban(clientIP, fmt.Sprintf("IP: %s ban event requested", clientIP))
 	return fmt.Errorf("IP connection: %s not completed or cut off", clientIP)
 }
 
 func (trap Trap) Ban(ip net.IP, messages string) {
+	// Delegate event storage to the logger; Fail2Ban, not the honeypot, blocks IPs.
 	if err := trap.Logger.RegisterBan(ip); err != nil {
 		log.Printf("ban event failed: %v", err)
 		return
@@ -136,6 +145,7 @@ func (trap Trap) Ban(ip net.IP, messages string) {
 }
 
 func (trap Trap) processChannels(channels <-chan ssh.NewChannel, sshConnection *ssh.ServerConn) error {
+	// Drain SSH channels while coordinating shell workers and the no-shell timeout.
 	waitDone := make(chan error, 1)
 	go func() { waitDone <- sshConnection.Wait() }()
 	timeout := time.NewTimer(2 * time.Second)
@@ -168,6 +178,7 @@ func (trap Trap) processChannels(channels <-chan ssh.NewChannel, sshConnection *
 }
 
 func (trap Trap) handleSingleChannel(newChannel ssh.NewChannel, user string) {
+	// Accept only one session channel and start at most one fake shell worker.
 	if newChannel.ChannelType() != "session" {
 		newChannel.Reject(ssh.UnknownChannelType, "unknown channel")
 		return
@@ -215,6 +226,7 @@ func (trap Trap) handleSingleChannel(newChannel ssh.NewChannel, user string) {
 	}()
 }
 
+// TerminalSession owns one SSH session channel and serializes shell requests.
 type TerminalSession struct {
 	Channel        ssh.Channel
 	User           string
@@ -230,6 +242,7 @@ type TerminalSession struct {
 }
 
 func (session *TerminalSession) Start(requests <-chan *ssh.Request) {
+	// Drain requests, close the channel, and wait for the shell emulator to finish.
 	for request := range requests {
 		session.handleRequestType(request)
 	}
@@ -243,6 +256,7 @@ func (session *TerminalSession) Start(requests <-chan *ssh.Request) {
 }
 
 func (session *TerminalSession) handleRequestType(request *ssh.Request) {
+	// Permit one shell request and reject repeats or unsupported request types.
 	switch request.Type {
 	case "shell":
 		session.shellMu.Lock()
@@ -277,6 +291,7 @@ func (session *TerminalSession) handleRequestType(request *ssh.Request) {
 	}
 }
 
+// ShellEmulator provides a bounded, non-executing interactive fiction shell.
 type ShellEmulator struct {
 	Channel        ssh.Channel
 	Connection     net.Conn
@@ -290,6 +305,7 @@ type ShellEmulator struct {
 }
 
 func (emulator *ShellEmulator) Loop() {
+	// Refresh inactivity deadlines per read; termination records the shell ban event.
 	emulator.wellcome()
 	emulator.writePrompt()
 
@@ -315,6 +331,7 @@ func (emulator *ShellEmulator) Loop() {
 }
 
 func (emulator *ShellEmulator) processInputBuffer(buffer []byte, bytesRead int) bool {
+	// Process only the bytes read from SSH, preserving the command-size bound.
 	for index := 0; index < bytesRead; index++ {
 		byteVal := buffer[index]
 		if emulator.handleSingleByte(byteVal) {
@@ -325,6 +342,7 @@ func (emulator *ShellEmulator) processInputBuffer(buffer []byte, bytesRead int) 
 }
 
 func (emulator *ShellEmulator) handleSingleByte(byteVal byte) bool {
+	// Handle control input and reject commands exceeding maxCommandBuffer.
 	if byteVal == 3 {
 		emulator.Channel.Close()
 		return true
@@ -350,6 +368,7 @@ func (emulator *ShellEmulator) handleSingleByte(byteVal byte) bool {
 }
 
 func (emulator *ShellEmulator) executeCommand() {
+	// Clear the bounded buffer before generating a synthetic response.
 	commandLine := strings.TrimSpace(string(emulator.CommandBuffer))
 	emulator.CommandBuffer = nil
 

@@ -1,3 +1,4 @@
+// honeypot_logging_test.go checks escaping, bounds, rotation reopening and errors.
 package main
 
 import (

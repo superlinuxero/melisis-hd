@@ -46,6 +46,30 @@ ban.log and successfully apply its configured firewall action. No real shell
 is provided, client input is never executed as a host command, and
 authentication passwords are not stored.
 
+## Connection and session limits
+
+Production limits are compile-time constants and cannot be changed through
+`melisis.conf`:
+
+| Resource | Limit |
+|---|---:|
+| Global concurrent connections | 100 |
+| Concurrent connections per source IP | 5 |
+| SSH handshake timeout | 15 seconds |
+| Session inactivity timeout | 60 seconds |
+| Absolute session duration | 5 minutes |
+| Authentication attempts | 3 |
+| Accepted SSH session channels | 1 |
+| Shell emulators per channel | 1 |
+| Maximum command buffer | 4096 bytes |
+
+An inactive fake shell is disconnected automatically after its inactivity
+timeout. The absolute session timeout applies even while the client continues
+sending commands. Timeout-related termination follows the applicable
+connection or session ban-event handling logic; admission-limit rejection by
+itself does not generate a ban event. These application limits complement, but
+do not replace, kernel, firewall and systemd resource controls.
+
 ## Requirements and compatibility
 
 The primary validation target is Debian 13 on Linux AMD64. Runtime operation
@@ -64,23 +88,48 @@ The planned GitHub Release artifact is:
     melisis-hd-1.0.0-linux-amd64.tar.gz
     SHA256SUMS
 
-No release archive currently exists. When published, verify it with:
+Build the candidate archive from reviewed source (as an unprivileged user):
+
+    scripts/build-release.sh 1.0.0
+    tests/release_test.sh 1.0.0
+
+For isolated builds and tests, pass a second output-directory argument. The
+default output directory is `dist/`:
+
+    scripts/build-release.sh 1.0.0 /tmp/melisis-release
+    tests/release_test.sh 1.0.0 /tmp/melisis-release
+
+When published, verify the archive with:
 
     sha256sum --check SHA256SUMS
 
 Checksums verify integrity of the downloaded bytes. They do not independently
 prove authenticity unless obtained through a trusted channel.
 
+Inspect the archive before extraction. It contains only the executable,
+documentation and configuration templates; it contains no active configuration
+or logs. Extract manually with `tar --keep-old-files -C /` after backing up and
+reviewing existing files. Never overwrite an active configuration or logs.
+
 ## Filesystem layout
 
 | Path | Owner | Mode |
 |---|---|---|
 | /usr/local/bin/melisis-hd | root:root | 0755 |
+| /usr/local/share/doc/melisis-hd/README.md | root:root | 0644 |
+| /usr/local/share/doc/melisis-hd/LICENSE | root:root | 0644 |
+| /usr/local/share/doc/melisis-hd/CHANGELOG.md | root:root | 0644 |
+| /usr/local/share/doc/melisis-hd/SECURITY.md | root:root | 0644 |
 | /etc/melisis-hd/ | root:melisis-hd | 0750 |
+| /etc/melisis-hd/melisis.conf.example | root:root | 0644 |
 | /etc/melisis-hd/melisis.conf | root:melisis-hd | 0640 |
 | /var/log/melisis-hd/ | root:melisis-hd | 0750 |
 | /var/log/melisis-hd/ban.log | root:melisis-hd | 0660 |
 | /var/log/melisis-hd/commands.log | root:melisis-hd | 0660 |
+| /etc/systemd/system/melisis-hd.service | root:root | 0644 |
+| /etc/fail2ban/filter.d/melisis-hd.conf | root:root | 0644 |
+| /etc/fail2ban/jail.d/melisis-hd.conf | root:root | 0644 |
+| /etc/logrotate.d/melisis-hd | root:root | 0644 |
 | rotated logs | root:root | 0600 |
 
 Additional files are installed manually at:
@@ -93,91 +142,97 @@ Additional files are installed manually at:
 
 ## Manual installation
 
-The project is pre-release and no release archive currently exists. Do not
-execute an unverified archive or install it without inspecting its contents.
+The primary method is a reviewed Linux AMD64 archive from
+`https://github.com/superlinuxero/melisis-hd/releases`; v1.0.0 is not claimed
+to be published. The static executable includes Go and its dependencies, so
+the target needs neither Git, Go, a C compiler nor dynamic third-party
+libraries. A compatible Linux kernel is still required.
 
-Check existing components and port ownership:
+### Fresh Debian 13 installation
 
-    command -v systemctl fail2ban-client logrotate
-    ss -ltnp
-    systemctl list-unit-files | grep -E 'melisis|ssh'
-    fail2ban-client status
+Run these steps sequentially as an administrator. Every failed preflight check
+is a stopping condition; review the conflict before continuing.
 
-Check that the dedicated account and paths do not already exist. Do not reuse
-an unexpected account or group without administrator review:
+    sudo apt update
+    sudo apt install systemd fail2ban logrotate iproute2 ca-certificates
+    sudo ss -ltnp
+    sudo systemctl status ssh
 
-    getent group melisis-hd
-    getent passwd melisis-hd
-    test ! -e /etc/melisis-hd
-    test ! -e /var/log/melisis-hd
+Protect administrative SSH access and ensure the honeypot does not bind the
+same address and port as the real SSH service. Check every account, directory,
+file and symlink, including broken symlinks:
 
-If either account lookup succeeds or either directory exists unexpectedly,
-stop and review the existing installation before continuing. Otherwise create
-the dedicated account with no login shell and no writable home:
-
-    sudo groupadd --system melisis-hd
-    sudo useradd --system --gid melisis-hd --home-dir /nonexistent \
-        --no-create-home --shell /usr/sbin/nologin melisis-hd
-
-For a reviewed release archive, verify and inspect it before extraction:
-
-    sha256sum --check SHA256SUMS
-    tar -tzvf melisis-hd-1.0.0-linux-amd64.tar.gz
-    sudo tar --no-overwrite-dir --keep-old-files \
-        -zxvf melisis-hd-1.0.0-linux-amd64.tar.gz -C /
-
-Extraction is not transactional. Back up existing configuration and review
-the archive before extraction. The keep-old-files option prevents overwriting
-files, but an interrupted extraction still requires manual cleanup and
-validation. Never overwrite an existing configuration or historical log.
-
-Create the directories and active files without overwriting existing files.
-Run this preflight first and stop if any destination already exists:
-
-    for path in /etc/melisis-hd /var/log/melisis-hd \
-        /etc/melisis-hd/melisis.conf.example \
-        /etc/melisis-hd/melisis.conf \
-        /var/log/melisis-hd/ban.log \
-        /var/log/melisis-hd/commands.log; do
-        if [ -e "$path" ]; then
-            echo "review existing path before installation: $path" >&2
+    getent group melisis-hd && echo 'group exists; stop' && exit 1 || true
+    getent passwd melisis-hd && echo 'user exists; stop' && exit 1 || true
+    for path in /usr/local/bin/melisis-hd /etc/melisis-hd \
+        /var/log/melisis-hd /etc/systemd/system/melisis-hd.service \
+        /etc/fail2ban/filter.d/melisis-hd.conf \
+        /etc/fail2ban/jail.d/melisis-hd.conf \
+        /etc/fail2ban/jail.d/melisis-hd.local /etc/logrotate.d/melisis-hd; do
+        if [ -e "$path" ] || [ -L "$path" ]; then
+            echo "existing destination; stop and review: $path" >&2
             exit 1
         fi
     done
 
+Download `melisis-hd-1.0.0-linux-amd64.tar.gz` and `SHA256SUMS` from the
+reviewed release, then verify and inspect them:
+
+    sha256sum --check SHA256SUMS
+    tar -tzvf melisis-hd-1.0.0-linux-amd64.tar.gz
+
+Checksums verify downloaded bytes, but do not authenticate the publisher
+unless obtained through a trusted channel. Create the account, then extract
+the archive exactly once:
+
+    sudo groupadd --system melisis-hd
+    sudo useradd --system --gid melisis-hd --home-dir /nonexistent \
+        --no-create-home --shell /usr/sbin/nologin melisis-hd
+    sudo tar --no-overwrite-dir --keep-old-files \
+        -zxvf melisis-hd-1.0.0-linux-amd64.tar.gz -C /
+
+`--no-overwrite-dir` preserves existing directory metadata and
+`--keep-old-files` refuses existing files. Extraction is not transactional.
+If it fails, stop and inspect the partially extracted paths.
+
+Prepare runtime directories and files without overwriting anything:
+
     sudo install -d -o root -g melisis-hd -m 0750 /etc/melisis-hd
     sudo install -d -o root -g melisis-hd -m 0750 /var/log/melisis-hd
-    sudo install -o root -g melisis-hd -m 0640 \
-        melisis/melisis.conf.example /etc/melisis-hd/melisis.conf.example
-    sudo install -o root -g melisis-hd -m 0640 \
-        melisis/melisis.conf.example /etc/melisis-hd/melisis.conf
-    sudo install -o root -g melisis-hd -m 0660 /dev/null \
-        /var/log/melisis-hd/ban.log
-    sudo install -o root -g melisis-hd -m 0660 /dev/null \
-        /var/log/melisis-hd/commands.log
+    sudo install -o root -g melisis-hd -m 0640 /etc/melisis-hd/melisis.conf.example \
+        /etc/melisis-hd/melisis.conf
+    sudo install -o root -g melisis-hd -m 0660 /dev/null /var/log/melisis-hd/ban.log
+    sudo install -o root -g melisis-hd -m 0660 /dev/null /var/log/melisis-hd/commands.log
+    sudo editor /etc/melisis-hd/melisis.conf
 
-The install commands above require that the destination paths do not exist.
-If an active configuration or log already exists, stop and back it up or
-review it manually; never use these commands to overwrite it. The source
-repository template is melisis/melisis.conf.example. A release archive will
-also contain the installed template at
-/etc/melisis-hd/melisis.conf.example.
+Review the bind IP, port and mode (only 0, 1 or 2), then validate and activate
+systemd explicitly:
 
-When installing directly from reviewed source, install the reviewed templates:
+    sudo systemd-analyze verify /etc/systemd/system/melisis-hd.service
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now melisis-hd.service
+    sudo systemctl status melisis-hd.service
 
-    sudo install -o root -g root -m 0644 systemd/melisis-hd.service \
-        /etc/systemd/system/melisis-hd.service
-    sudo install -o root -g root -m 0644 fail2ban/filter.d/melisis-hd.conf \
-        /etc/fail2ban/filter.d/melisis-hd.conf
-    sudo install -o root -g root -m 0644 fail2ban/jail.d/melisis-hd.conf \
-        /etc/fail2ban/jail.d/melisis-hd.conf
-    sudo install -o root -g root -m 0644 logrotate/melisis-hd \
-        /etc/logrotate.d/melisis-hd
+The unit grants only `CAP_NET_BIND_SERVICE`, so the service account can bind
+port 22 without running the honeypot as root.
 
-Validate paths, the IP, port and mode before activation. Do not run the
-executable as root.
+Fail2Ban is disabled by default. Set trusted `ignoreip` addresses in a local
+override before enabling it; never copy real administrative addresses into
+this repository. Validate before reload and verify the jail:
 
-### Build from reviewed source
+    sudo editor /etc/fail2ban/jail.d/melisis-hd.local
+    sudo fail2ban-regex /var/log/melisis-hd/ban.log /etc/fail2ban/filter.d/melisis-hd.conf
+    sudo fail2ban-client -t
+    sudo systemctl reload fail2ban
+    sudo fail2ban-client status melisis-hd
+
+The defaults are `maxretry=3`, `findtime=5m`, `bantime=24h`, all ports and all
+protocols. The counter counts ban events, not individual password attempts.
+Logrotate runs weekly, retains four rotations, compresses with delayed
+compression, and rotates above 50 MiB when logrotate runs; no service restart
+is intended.
+
+### Secondary method: build from reviewed source (developers)
 
     cd melisis
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 \

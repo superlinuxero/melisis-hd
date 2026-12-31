@@ -50,13 +50,18 @@ firewall action are separate components.
 
 ## Resource limits
 
-The application limits global and per-source connections, handshake duration,
-authentication attempts, accepted session channels, session inactivity,
-absolute session lifetime and fake-shell command length. The systemd unit
-adds memory, CPU, task and file-descriptor limits.
+Production application limits are compile-time constants, not configuration
+values: 100 global connections, 5 connections per source IP, a 15-second SSH
+handshake, 60 seconds of session inactivity, a 5-minute absolute session,
+3 authentication attempts, 1 accepted SSH session channel, 1 shell emulator
+per channel and a 4096-byte command buffer. An inactive fake shell is closed;
+the absolute timeout still applies while commands continue. Timeout-related
+termination follows the applicable ban-event handling, while admission-limit
+rejection alone does not create a ban event.
 
-These application limits do not eliminate denial-of-service risk, kernel
-resource exhaustion, network saturation or attacks against dependencies.
+The systemd unit adds memory, CPU, task and file-descriptor limits. These
+application limits complement, but do not replace, kernel, firewall and
+systemd controls or eliminate denial-of-service risk.
 
 ## Dependencies and validation
 

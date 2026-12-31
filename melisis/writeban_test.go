@@ -1,3 +1,4 @@
+// writeban_test.go verifies safe synthetic ban records and file error handling.
 package main
 
 import (

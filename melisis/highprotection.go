@@ -1,3 +1,4 @@
+// highprotection.go implements the immediate defensive mode without shell access.
 package main
 
 import (
@@ -12,6 +13,7 @@ type Shield struct {
 }
 
 func (shield Shield) Activate() error {
+	// Record one validated event, then close the connection without a shell.
 	defer shield.Connection.Close()
 	shield.Connection.SetDeadline(time.Now().Add(5 * time.Second))
 

@@ -1,3 +1,4 @@
+// main_test.go verifies identity rejection and strict configuration validation.
 package main
 
 import (

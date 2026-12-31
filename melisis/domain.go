@@ -1,3 +1,4 @@
+// domain.go defines operating modes and user-visible system messages.
 package main
 
 import (
@@ -14,6 +15,7 @@ const (
 )
 
 func validateServerMode(mode ServerMode) error {
+	// Fail closed so retired or unsupported modes cannot silently change behavior.
 	if mode < HighProtection || mode > FakeShellMode {
 		return fmt.Errorf("invalid server mode %d: supported modes are 0, 1 and 2", mode)
 	}
@@ -25,6 +27,7 @@ type SystemMessages struct {
 }
 
 func NewSystemMessages() SystemMessages {
+	// Build messages only for the three supported defensive modes.
 	return SystemMessages{
 		messages: map[ServerMode]string{
 			HighProtection: "Started in  highprotection mode.",
@@ -35,6 +38,7 @@ func NewSystemMessages() SystemMessages {
 }
 
 func (sm SystemMessages) GetMessage(mode ServerMode) string {
+	// Return the startup message selected after configuration validation.
 	return sm.messages[mode]
 }
 
@@ -43,6 +47,7 @@ type IPAddress struct {
 }
 
 func (ip IPAddress) ExtractIP() net.IP {
+	// Extract only TCP peer addresses; malformed address types yield nil.
 	tcpAddress, ok := ip.Address.(*net.TCPAddr)
 	if !ok {
 		return nil

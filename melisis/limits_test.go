@@ -1,3 +1,4 @@
+// limits_test.go verifies normalized IP quotas, concurrency and slot cleanup.
 package main
 
 import (

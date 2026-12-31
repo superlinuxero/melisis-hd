@@ -1,3 +1,5 @@
+// limits.go defines admission, timeout and per-session resource limits.
+// It centralizes the production constants and protects counters with a mutex.
 package main
 
 import (
@@ -7,6 +9,7 @@ import (
 )
 
 const (
+	// These limits bound resource consumption before kernel and systemd controls.
 	maxGlobalConnections = 100
 	maxConnectionsPerIP  = 5
 	handshakeTimeout     = 15 * time.Second
@@ -17,6 +20,7 @@ const (
 	maxCommandBuffer     = 4096
 )
 
+// LifecycleTimeouts bounds SSH negotiation, idle sessions and absolute lifetime.
 type LifecycleTimeouts struct {
 	Handshake  time.Duration
 	Inactivity time.Duration
@@ -24,9 +28,11 @@ type LifecycleTimeouts struct {
 }
 
 func productionTimeouts() LifecycleTimeouts {
+	// Keep production values separate from shortened integration-test timeouts.
 	return LifecycleTimeouts{Handshake: handshakeTimeout, Inactivity: sessionInactivity, Maximum: maxSessionDuration}
 }
 
+// ConnectionLimiter tracks admitted connections; its mutex protects counters.
 type ConnectionLimiter struct {
 	mu        sync.Mutex
 	total     int
@@ -36,10 +42,12 @@ type ConnectionLimiter struct {
 }
 
 func NewConnectionLimiter() *ConnectionLimiter {
+	// A fresh limiter starts with no admitted connections.
 	return &ConnectionLimiter{perIP: make(map[string]int), maxGlobal: maxGlobalConnections, maxPerIP: maxConnectionsPerIP}
 }
 
 func normalizeSourceIP(address net.Addr) string {
+	// Normalize IPv4-mapped and native IPv6 addresses so one source has one quota.
 	tcpAddress, ok := address.(*net.TCPAddr)
 	if !ok || tcpAddress.IP == nil {
 		return ""
@@ -55,6 +63,7 @@ func normalizeSourceIP(address net.Addr) string {
 }
 
 func (limiter *ConnectionLimiter) Admit(address net.Addr) (string, bool) {
+	// Reject malformed addresses and quota excess without generating ban events.
 	ip := normalizeSourceIP(address)
 	if ip == "" {
 		return "", false
@@ -70,6 +79,7 @@ func (limiter *ConnectionLimiter) Admit(address net.Addr) (string, bool) {
 }
 
 func (limiter *ConnectionLimiter) Release(ip string) {
+	// Release exactly one admitted slot and remove empty per-IP counters.
 	limiter.mu.Lock()
 	defer limiter.mu.Unlock()
 	count, active := limiter.perIP[ip]

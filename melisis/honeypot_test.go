@@ -1,3 +1,4 @@
+// honeypot_test.go exercises fake-shell input handling with synthetic data.
 package main
 
 import (

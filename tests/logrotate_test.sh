@@ -1,11 +1,20 @@
 #!/bin/bash
+# Exercise logrotate retention, compression and permission behavior in isolation.
+#
+# Usage: tests/logrotate_test.sh
+# Requires bash, logrotate, sed, stat, find, grep, zgrep and standard utilities.
+# Runs without privilege; the temporary log directory and state file are the
+# only modified paths. Missing logrotate is reported as an unexecuted test.
+# It verifies weekly-style rotation, four retained files, compression and modes.
 set -euo pipefail
 
+# Do not report success when the host lacks the external rotation tool.
 if ! command -v logrotate >/dev/null 2>&1; then
     echo "logrotate is unavailable; isolated rotation test not executed" >&2
     exit 127
 fi
 
+# All logs and generated configuration remain in a temporary directory.
 temporary_directory=$(mktemp -d)
 trap 'rm -rf "$temporary_directory"' EXIT HUP INT TERM
 log_directory="$temporary_directory/log"
@@ -13,6 +22,7 @@ mkdir "$log_directory"
 printf 'ban-record-1\n' > "$log_directory/ban.log"
 : > "$log_directory/commands.log"
 
+# Substitute only the temporary log path; production configuration is untouched.
 configuration="$temporary_directory/melisis"
 sed "s#/var/log/melisis-hd#$log_directory#g" logrotate/melisis-hd > "$configuration"
 if [ "$(id -u)" -ne 0 ]; then
@@ -23,6 +33,7 @@ if [ "$(id -u)" -ne 0 ]; then
         -e "s/chown root:root/chown $current_uid:$current_gid/" "$configuration"
 fi
 
+# Reuse one isolated state file for successive retention checks.
 rotate() {
     logrotate -s "$temporary_directory/state" -f "$configuration"
 }

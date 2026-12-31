@@ -1,3 +1,4 @@
+// writeban.go records validated UTC ban events for external Fail2Ban processing.
 package main
 
 import (
@@ -15,6 +16,7 @@ type BanLogger struct {
 var banLogMu sync.Mutex
 
 func (logger BanLogger) RegisterBan(ip net.IP) error {
+	// Serialize append operations so each UTC Fail2Ban record remains complete.
 	canonicalIP := canonicalIP(ip)
 	if canonicalIP == "" {
 		return fmt.Errorf("refusing ban event for invalid IP address")
@@ -33,6 +35,7 @@ func (logger BanLogger) RegisterBan(ip net.IP) error {
 }
 
 func canonicalIP(ip net.IP) string {
+	// Return canonical IPv4/IPv6 text and reject nil or unparsable input.
 	if ip == nil {
 		return ""
 	}
@@ -50,6 +53,7 @@ func canonicalIP(ip net.IP) string {
 }
 
 func (logger BanLogger) openLogFile() (*os.File, error) {
+	// Reopen the validated regular file on every event so external rotation works.
 	file, err := openExistingRegularFile(logger.FilePath, os.O_APPEND|os.O_WRONLY)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open lockout log: %w", err)
@@ -58,6 +62,7 @@ func (logger BanLogger) openLogFile() (*os.File, error) {
 }
 
 func (logger BanLogger) writeRecord(file *os.File, ip string) error {
+	// UTC RFC3339 timestamps make events portable across host time zones.
 	record := fmt.Sprintf("%s [BAN_MELISIS] IP: %s\n",
 		time.Now().UTC().Format(time.RFC3339), ip)
 	if _, err := file.WriteString(record); err != nil {

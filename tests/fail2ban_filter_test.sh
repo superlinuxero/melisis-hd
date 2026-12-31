@@ -1,8 +1,17 @@
 #!/bin/sh
+# Validate the Melisis-HD Fail2Ban filter with synthetic UTC records.
+#
+# Usage: tests/fail2ban_filter_test.sh [FILTER_PATH]
+# FILTER_PATH defaults to fail2ban/filter.d/melisis-hd.conf.
+# Requires awk, date, fail2ban-regex, grep, mktemp and standard POSIX tools.
+# Runs unprivileged and creates only temporary positive/negative log fixtures.
+# It reports skipped execution with status 127 when fail2ban-regex is absent.
+# No firewall, Fail2Ban daemon or host log is modified.
 
 set -eu
-export LC_ALL=C
+export LC_ALL=C  # Keep Fail2Ban summary parsing independent of locale.
 
+# Extract the numeric date-template hit count from fail2ban-regex output.
 parse_date_template_hits() {
     awk '
         /^Date template hits:/ { in_section = 1; next }
@@ -30,11 +39,13 @@ if [ "$synthetic_count" != 6 ]; then
 fi
 
 filter_path=${1:-fail2ban/filter.d/melisis-hd.conf}
+# Fail2Ban itself is optional; do not pretend this regression ran without it.
 if ! command -v fail2ban-regex >/dev/null 2>&1; then
     echo "fail2ban-regex is required" >&2
     exit 127
 fi
 
+# Synthetic logs stay isolated so no real credentials or host logs are touched.
 temporary_directory=$(mktemp -d)
 trap 'rm -rf "$temporary_directory"' EXIT HUP INT TERM
 
@@ -64,6 +75,7 @@ $timestamp [BAN_MELISIS] IP: 2001:db8::1::2
 $timestamp [BAN_MELISIS] IP: 1:2:3:4:5:6:7::8
 EOF
 
+# Check both valid ban events and malformed/non-matching records.
 positive_output=$(fail2ban-regex "$positive_file" "$filter_path")
 negative_output=$(fail2ban-regex "$negative_file" "$filter_path")
 

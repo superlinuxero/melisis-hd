@@ -1,3 +1,5 @@
+// ssh_integration_test.go uses loopback SSH clients to test lifecycle limits.
+// Production timeouts are shortened only through injected test values.
 package main
 
 import (

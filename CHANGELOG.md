@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added an unprivileged, explicit-allowlist release build and archive test for
+  the Linux AMD64 v1.0.0 release candidate. The archive is not published.
+
 - Added public pre-release documentation and SECURITY.md for melisis-hd,
   including manual installation, upgrade, migration and removal procedures.
 

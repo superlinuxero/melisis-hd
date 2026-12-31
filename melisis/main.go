@@ -1,3 +1,5 @@
+// main.go validates identity/configuration and owns listener admission.
+// Privileged firewall administration remains an external Fail2Ban concern.
 package main
 
 import (
@@ -15,6 +17,7 @@ import (
 	"gopkg.in/ini.v1"
 )
 
+// Configuration contains only administrator-supplied bind and mode settings.
 type Configuration struct {
 	Path        string
 	Filename    string
@@ -23,6 +26,7 @@ type Configuration struct {
 	RunningMode ServerMode
 }
 
+// ServerApp groups validated runtime state and shared admission controls.
 type ServerApp struct {
 	Config           Configuration
 	Logger           BanLogger
@@ -74,10 +78,12 @@ func initializeApp() (ServerApp, error) {
 }
 
 func ensureNonRoot() error {
+	// Reject both real and effective UID 0 before opening runtime resources.
 	return validateIdentity(os.Getuid(), os.Geteuid())
 }
 
 func validateIdentity(realUID, effectiveUID int) error {
+	// Testing both IDs prevents privilege transitions from bypassing the guard.
 	if realUID == 0 || effectiveUID == 0 {
 		return fmt.Errorf("Melisis refuses to run as root (real UID: %d, effective UID: %d)", realUID, effectiveUID)
 	}
@@ -104,6 +110,7 @@ func (app *ServerApp) Start() error {
 }
 
 func (app *ServerApp) loadConfig() error {
+	// Read an existing regular file and fail closed on missing or invalid values.
 	fullPath := fmt.Sprintf("%s/%s", app.Config.Path, app.Config.Filename)
 	configFile, err := openExistingRegularFile(fullPath, os.O_RDONLY)
 	if err != nil {
@@ -184,6 +191,7 @@ func (app *ServerApp) acceptConnections(listener net.Listener) {
 }
 
 func (app *ServerApp) routeConnection(connection net.Conn) {
+	// Admit before spawning work; release the slot after all connection work ends.
 	sourceIP, admitted := app.Limiter.Admit(connection.RemoteAddr())
 	if !admitted {
 		connection.Close()
