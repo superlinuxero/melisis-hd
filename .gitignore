@@ -31,3 +31,8 @@ melisis.conf.local
 .vscode/
 
 /melisis/melisis-hd
+
+# Internal development documentation
+/AGENTS.md
+/docs/PROGRESS.md
+/docs/ROADMAP.md

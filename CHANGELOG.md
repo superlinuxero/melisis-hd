@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added public pre-release documentation and SECURITY.md for melisis-hd,
+  including manual installation, upgrade, migration and removal procedures.
+
 - Renamed the public project to melisis-hd and standardized runtime paths under
   /etc/melisis-hd and /var/log/melisis-hd.
 - Added the logrotate/melisis-hd template with weekly rotation, four numbered
