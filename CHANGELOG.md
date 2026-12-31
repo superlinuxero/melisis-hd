@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Removed terminal-color output and the `fatih/color`, `go-colorable` and
+  `go-isatty` modules. Runtime messages remain available as plain text while
+  reducing dependency and supply-chain maintenance.
+
 - Added an unprivileged, explicit-allowlist release build and archive test for
   the Linux AMD64 v1.0.0 release candidate. The archive is not published.
 

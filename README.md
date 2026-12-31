@@ -20,6 +20,10 @@ sanitizes and bounds logged input, limits connections and sessions, hardens
 systemd, adds timestamped Fail2Ban integration, and uses external secure
 logrotate rotation.
 
+The runtime deliberately uses plain standard-library logging rather than
+terminal-color support. This keeps the systemd-oriented executable smaller and
+reduces unnecessary dependency and supply-chain maintenance.
+
 ### Removal of Troll Mode (mode 3)
 
 Mode 3 was deliberately removed because melisis-hd is exclusively a defensive

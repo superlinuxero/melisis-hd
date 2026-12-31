@@ -69,6 +69,10 @@ Dependencies are reviewed and updated conservatively. Maintainers should run
 go vet, go test, the race detector, govulncheck on source and binary, and the
 isolated Fail2Ban and logrotate regression scripts before release.
 
+Terminal-color dependencies are intentionally not used by the systemd-managed
+runtime. Removing them reduces the dependency graph and the amount of third-
+party code requiring supply-chain review without changing security controls.
+
 The primary validation target is Debian 13. Production isolation, systemd
 runtime compatibility and live firewall behavior require validation in a
 Debian 13 VM. A honeypot is not a guarantee against compromise.

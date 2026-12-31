@@ -3,13 +3,8 @@ module github.com/superlinuxero/melisis-hd
 go 1.26.2
 
 require (
-	github.com/fatih/color v1.19.0
 	golang.org/x/crypto v0.62.0
 	gopkg.in/ini.v1 v1.67.1
 )
 
-require (
-	github.com/mattn/go-colorable v0.1.14 // indirect
-	github.com/mattn/go-isatty v0.0.20 // indirect
-	golang.org/x/sys v0.51.0 // indirect
-)
+require golang.org/x/sys v0.51.0 // indirect

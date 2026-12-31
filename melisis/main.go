@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fatih/color"
 	"golang.org/x/crypto/ssh"
 	"gopkg.in/ini.v1"
 )
@@ -180,9 +179,7 @@ func (app *ServerApp) acceptConnections(listener net.Listener) {
 	for {
 		connection, err := listener.Accept()
 		if err != nil {
-			color.Set(color.FgRed)
 			log.Println("Connection refused.")
-			color.Unset()
 			continue
 		}
 
@@ -224,17 +221,12 @@ func (app *ServerApp) routeConnection(connection net.Conn) {
 }
 
 func (app *ServerApp) printStartupBanner(address string) {
-	color.Set(color.FgGreen)
 	log.Println(app.Messages.GetMessage(app.Config.RunningMode))
-	color.Set(color.FgYellow)
 	log.Printf("running on IP: %s\n", address)
-	color.Unset()
 }
 
 func (app *ServerApp) printFatalError(err error) {
-	color.Set(color.FgRed)
 	log.Println(err)
-	color.Unset()
 }
 
 func (app *ServerApp) handleConfigError(err error) {
