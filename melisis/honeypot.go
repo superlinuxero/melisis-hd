@@ -306,7 +306,6 @@ type ShellEmulator struct {
 
 func (emulator *ShellEmulator) Loop() {
 	// Refresh inactivity deadlines per read; termination records the shell ban event.
-	emulator.wellcome()
 	emulator.writePrompt()
 
 	buffer := make([]byte, 1024)
@@ -446,12 +445,6 @@ func (emulator *ShellEmulator) handleBackspace() {
 		emulator.Channel.Write([]byte("\b \b"))
 	}
 }
-func (emulator *ShellEmulator) wellcome() {
-	banner := "\r\nkernel supla 3.0\r\nsupla is an operating system created and developed by zk.\r\nto learn about using the command: help\r\n"
-
-	emulator.Channel.Write([]byte(banner))
-}
-
 func (emulator *ShellEmulator) writePrompt() {
 	prompt := fmt.Sprintf("%s@server:~# ", emulator.User)
 	emulator.Channel.Write([]byte(prompt))

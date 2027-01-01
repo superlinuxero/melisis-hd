@@ -192,10 +192,9 @@ the archive exactly once:
     sudo groupadd --system melisis-hd
     sudo useradd --system --gid melisis-hd --home-dir /nonexistent \
         --no-create-home --shell /usr/sbin/nologin melisis-hd
-    sudo tar --no-overwrite-dir --keep-old-files \
+    sudo tar --keep-old-files \
         -zxvf melisis-hd-1.0.0-linux-amd64.tar.gz -C /
 
-`--no-overwrite-dir` preserves existing directory metadata and
 `--keep-old-files` refuses existing files. Extraction is not transactional.
 If it fails, stop and inspect the partially extracted paths.
 
@@ -232,6 +231,58 @@ this repository. Validate before reload and verify the jail:
 
 The defaults are `maxretry=3`, `findtime=5m`, `bantime=24h`, all ports and all
 protocols. The counter counts ban events, not individual password attempts.
+
+Fail2Ban 1.1.0's standard `iptables` action uses REJECT by default for IPv4
+and IPv6. Administrators may prefer DROP, but hardened kernels can lack the
+modules required by the default REJECT action. Counters alone do not prove that
+firewall rules were installed; inspect Fail2Ban logs and the actual IPv4 and
+IPv6 rules. Do not weaken kernel hardening to work around a missing module.
+
+For an intentional DROP policy, create this optional local action as
+`/etc/fail2ban/action.d/melisis-hd-iptables.conf`:
+
+    [INCLUDES]
+    before = iptables.conf
+
+    [Definition]
+    type = allports
+
+    [Init]
+    blocktype = DROP
+
+    [Init?family=inet6]
+    blocktype = DROP
+
+Then place the jail override in
+`/etc/fail2ban/jail.d/melisis-hd.local`, after reviewing trusted `ignoreip`:
+
+    [melisis-hd]
+    action = melisis-hd-iptables[name=MelisisHD, chain=INPUT, protocol=all]
+
+Fail2Ban 1.1.0 has family-specific parameter limitations; validate both IPv4
+and IPv6 rules on the target host. This optional action is not shipped in the
+release archive and the global `iptables.conf` files must remain untouched.
+
+### Optional privileged Fail2Ban integration test
+
+In a controlled Linux validation environment, an administrator can run the
+isolated firewall test independently of build, installation and Go tests:
+
+    sudo tests/fail2ban_integration_test.sh reject
+    sudo tests/fail2ban_integration_test.sh drop
+
+The maintainer ran both modes successfully on Debian 13 with Fail2Ban 1.1.0
+and iptables using the nf_tables backend. Both runs verified IPv4 and IPv6
+rule installation, manual unban and chain removal.
+
+The test requires root, `unshare`, Fail2Ban 1.1.0, `iptables`, `ip6tables` and
+the corresponding kernel support. It creates one private network namespace,
+private Fail2Ban state and synthetic IPv4/IPv6 events, then verifies counters,
+actual INPUT-chain rules, unban behavior and temporary-chain cleanup. It does
+not invoke sudo internally, touch production Fail2Ban or firewall state, test
+packet traversal, or wait for the 24-hour expiry. Network namespaces do not
+isolate kernel modules, so ordinary firewall operations may trigger module
+autoloading; the test does not bypass kernel restrictions.
 Logrotate runs weekly, retains four rotations, compresses with delayed
 compression, and rotates above 50 MiB when logrotate runs; no service restart
 is intended.

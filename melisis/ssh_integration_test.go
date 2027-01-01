@@ -313,6 +313,9 @@ func TestSSHIntegrationOversizedCommand(t *testing.T) {
 		}
 	}
 	initialDeadline.Stop()
+	if strings.Contains(initial.String(), "kernel supla") || strings.Contains(initial.String(), "supla is an operating system") {
+		t.Fatalf("legacy welcome message was displayed: %q", initial.String())
+	}
 	if _, err := stdin.Write([]byte(strings.Repeat("x", maxCommandBuffer+1))); err != nil {
 		t.Fatal(err)
 	}

@@ -73,9 +73,11 @@ Terminal-color dependencies are intentionally not used by the systemd-managed
 runtime. Removing them reduces the dependency graph and the amount of third-
 party code requiring supply-chain review without changing security controls.
 
-The primary validation target is Debian 13. Production isolation, systemd
-runtime compatibility and live firewall behavior require validation in a
-Debian 13 VM. A honeypot is not a guarantee against compromise.
+The maintainer validated service installation and runtime behavior on Debian
+13. Isolated Fail2Ban 1.1.0 tests using iptables with the nf_tables backend
+confirmed IPv4 and IPv6 rule installation and removal for the default REJECT
+action and the optional administrator-managed DROP override. Actual packet
+traversal and automatic 24-hour ban expiry remain untested.
 
 ## Firewall and Fail2Ban
 

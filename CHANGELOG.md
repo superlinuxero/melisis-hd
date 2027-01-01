@@ -6,6 +6,15 @@
   `go-isatty` modules. Runtime messages remain available as plain text while
   reducing dependency and supply-chain maintenance.
 
+- Removed the legacy Supla fake-shell welcome message; mode 2 now displays the
+  existing prompt directly.
+- Updated the default Fail2Ban action to the modern `iptables[type=allports]`
+  syntax and documented an optional administrator-managed DROP override.
+- The maintainer verified the default REJECT and optional DROP actions on
+  Debian 13 with Fail2Ban 1.1.0 and iptables using nf_tables. Both automated
+  runs passed IPv4 and IPv6 rule installation, log rotation, manual unban
+  and temporary chain cleanup.
+
 - Added an unprivileged, explicit-allowlist release build and archive test for
   the Linux AMD64 v1.0.0 release candidate. The archive is not published.
 
