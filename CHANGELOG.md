@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
+
+- The maintainer completed a Debian 13 migration from original Melisis,
+  preserving configuration, logs and rollback materials.
 
 - Removed terminal-color output and the `fatih/color`, `go-colorable` and
   `go-isatty` modules. Runtime messages remain available as plain text while
@@ -16,9 +19,9 @@
   and temporary chain cleanup.
 
 - Added an unprivileged, explicit-allowlist release build and archive test for
-  the Linux AMD64 v1.0.0 release candidate. The archive is not published.
+  the static Linux AMD64 distribution.
 
-- Added public pre-release documentation and SECURITY.md for melisis-hd,
+- Added public installation documentation and SECURITY.md for melisis-hd,
   including manual installation, upgrade, migration and removal procedures.
 
 - Renamed the public project to melisis-hd and standardized runtime paths under
@@ -38,21 +41,21 @@
 - Updated indirect golang.org/x/sys to v0.51.0 and golang.org/x/term to v0.49.0.
 - Separated runtime from installation: Melisis refuses real or effective root,
   requires an existing valid configuration, and no longer manages Fail2Ban.
-- Retired the unsafe installer pending a reviewed implementation.
+- Retired the unsafe installer in favor of manual administration.
 - Secured runtime configuration and log file handling against symlinks and
   non-regular files without creating missing files.
 - Sanitized logged usernames and commands, bounded logged fields, validated ban
   IP addresses, and serialized concurrent log writes.
-- Documented intended future permissions: root:root 0755 for the executable,
-  root:melisis 0750 for configuration directories, root:melisis 0640 for
-  configuration files, and root:melisis 0660 for log files.
+- Documented installation permissions: root:root 0755 for the executable,
+  root:melisis-hd 0750 for configuration directories, root:melisis-hd 0640 for
+  configuration files, and root:melisis-hd 0660 for log files.
 - Added bounded connection admission, SSH/session deadlines, authentication and
   channel limits, and a 4096-byte shell command limit.
 - Corrected SSH lifecycle handling for repeated shell requests, additional
   channels, request-draining goroutines and connection-slot release.
 - Added explicit ssh.ServerConfig authentication limits and removed shared
   terminal color state from concurrent handlers.
-- Added a hardened, non-installed systemd unit with least privilege,
+- Added a hardened systemd unit with least privilege,
   filesystem isolation and initial resource limits.
 - Added timestamped UTC RFC3339 ban records and repository Fail2Ban filter/jail
   templates with disabled-by-default policy.

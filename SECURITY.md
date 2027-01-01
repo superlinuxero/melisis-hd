@@ -77,7 +77,9 @@ The maintainer validated service installation and runtime behavior on Debian
 13. Isolated Fail2Ban 1.1.0 tests using iptables with the nf_tables backend
 confirmed IPv4 and IPv6 rule installation and removal for the default REJECT
 action and the optional administrator-managed DROP override. Actual packet
-traversal and automatic 24-hour ban expiry remain untested.
+traversal was outside those isolated tests. Automatic 24-hour expiry remains
+untested. The maintainer verified production migration and boot enablement
+on Debian 13. A complete server reboot remains untested.
 
 A honeypot is not a guarantee against compromise.
 
@@ -88,8 +90,8 @@ Fail2Ban owns ban actions. The default jail is disabled and administrators
 must explicitly review and enable it. iptables-nft, legacy iptables and native
 nftables actions can differ; compatibility with every backend is not claimed.
 
-Configure ignoreip for trusted administrative addresses to reduce lockout
-risk. Do not publish those addresses in repository configuration.
+Review the effective ignoreip list for trusted administrative addresses.
+The jail inherits the [DEFAULT] setting unless a jail override replaces it. Do not publish those addresses in repository configuration.
 
 ## Responsible reporting
 

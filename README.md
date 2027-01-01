@@ -5,10 +5,8 @@ melisis-hd is a defensive SSH honeypot and a security-hardened fork of
 maintainability and least privilege. The original project and copyright
 attribution are preserved; see LICENSE.
 
-This branch documents the pre-release state. It does not claim that version
-1.0.0 has been released. No automated installer, updater, uninstaller, package
-or download script is provided. Administration is manual and must be reviewed
-by the operator.
+Installation and maintenance of version 1.0.0 are manual. The Linux AMD64
+archive includes the executable, service templates and documentation.
 
 ## Differences from the original Melisis
 
@@ -85,35 +83,8 @@ Fail2Ban firewall action must be supported by the host firewall backend.
 Compatibility with every Linux distribution, kernel, systemd version or
 firewall implementation is not claimed.
 
-## Download and verification
-
-The planned GitHub Release artifact is:
-
-    melisis-hd-1.0.0-linux-amd64.tar.gz
-    SHA256SUMS
-
-Build the candidate archive from reviewed source (as an unprivileged user):
-
-    scripts/build-release.sh 1.0.0
-    tests/release_test.sh 1.0.0
-
-For isolated builds and tests, pass a second output-directory argument. The
-default output directory is `dist/`:
-
-    scripts/build-release.sh 1.0.0 /tmp/melisis-release
-    tests/release_test.sh 1.0.0 /tmp/melisis-release
-
-When published, verify the archive with:
-
-    sha256sum --check SHA256SUMS
-
-Checksums verify integrity of the downloaded bytes. They do not independently
-prove authenticity unless obtained through a trusted channel.
-
-Inspect the archive before extraction. It contains only the executable,
-documentation and configuration templates; it contains no active configuration
-or logs. Extract manually with `tar --keep-old-files -C /` after backing up and
-reviewing existing files. Never overwrite an active configuration or logs.
+The binary installation below requires GNU tar, gzip and sha256sum. Go and
+Git are needed only for development.
 
 ## Filesystem layout
 
@@ -136,58 +107,58 @@ reviewing existing files. Never overwrite an active configuration or logs.
 | /etc/logrotate.d/melisis-hd | root:root | 0644 |
 | rotated logs | root:root | 0600 |
 
-Additional files are installed manually at:
+## Fresh installation from the binary archive
 
-- /etc/systemd/system/melisis-hd.service
-- /etc/fail2ban/filter.d/melisis-hd.conf
-- /etc/fail2ban/jail.d/melisis-hd.conf
-- /etc/logrotate.d/melisis-hd
-- /usr/local/share/doc/melisis-hd/
+Use this procedure on Debian 13 AMD64 with systemd. For an existing
+installation, follow the upgrade or migration section instead. Stop on any
+unexpected result. Keep an independent administrative SSH
+session available throughout setup.
 
-## Manual installation
-
-The primary method is a reviewed Linux AMD64 archive from
-`https://github.com/superlinuxero/melisis-hd/releases`; v1.0.0 is not claimed
-to be published. The static executable includes Go and its dependencies, so
-the target needs neither Git, Go, a C compiler nor dynamic third-party
-libraries. A compatible Linux kernel is still required.
-
-### Fresh Debian 13 installation
-
-Run these steps sequentially as an administrator. Every failed preflight check
-is a stopping condition; review the conflict before continuing.
+### 1. Prepare the host
 
     sudo apt update
-    sudo apt install systemd fail2ban logrotate iproute2 ca-certificates
+    sudo apt install systemd fail2ban iptables logrotate iproute2 ca-certificates tar gzip coreutils
     sudo ss -ltnp
     sudo systemctl status ssh
 
 Protect administrative SSH access and ensure the honeypot does not bind the
-same address and port as the real SSH service. Check every account, directory,
-file and symlink, including broken symlinks:
+same address and port as the real SSH service.
 
-    getent group melisis-hd && echo 'group exists; stop' && exit 1 || true
-    getent passwd melisis-hd && echo 'user exists; stop' && exit 1 || true
-    for path in /usr/local/bin/melisis-hd /etc/melisis-hd \
+### 2. Check fresh-install destinations
+
+Check that both account lookups return exit status 2 (name absent) and the
+path check prints nothing. Stop and review any conflict or lookup error:
+
+    getent group melisis-hd; echo "Group lookup status: $?"
+    getent passwd melisis-hd; echo "User lookup status: $?"
+    for path in /usr/local/share/doc/melisis-hd /usr/local/bin/melisis-hd /etc/melisis-hd \
         /var/log/melisis-hd /etc/systemd/system/melisis-hd.service \
         /etc/fail2ban/filter.d/melisis-hd.conf \
         /etc/fail2ban/jail.d/melisis-hd.conf \
-        /etc/fail2ban/jail.d/melisis-hd.local /etc/logrotate.d/melisis-hd; do
+        /etc/fail2ban/jail.d/melisis-hd.local /etc/fail2ban/action.d/melisis-hd-iptables.conf \
+        /etc/logrotate.d/melisis-hd; do
         if [ -e "$path" ] || [ -L "$path" ]; then
             echo "existing destination; stop and review: $path" >&2
-            exit 1
         fi
     done
 
-Download `melisis-hd-1.0.0-linux-amd64.tar.gz` and `SHA256SUMS` from the
-reviewed release, then verify and inspect them:
+### 3. Verify and extract the archive
+
+When available, obtain `melisis-hd-1.0.0-linux-amd64.tar.gz` and `SHA256SUMS` from the
+project release page through a trusted channel. In a private working directory,
+verify that the manifest names the archive and that its check reports OK.
+Inspect the listing before extracting anything as root.
+
+[Project release page](https://github.com/superlinuxero/melisis-hd/releases)
 
     sha256sum --check SHA256SUMS
     tar -tzvf melisis-hd-1.0.0-linux-amd64.tar.gz
 
 Checksums verify downloaded bytes, but do not authenticate the publisher
-unless obtained through a trusted channel. Create the account, then extract
-the archive exactly once:
+unless obtained through a trusted channel. Expect ten regular files with
+relative paths matching the executable, four documents and five templates
+in the filesystem table. Reject links, unexpected members and unsafe paths.
+Create the account, then extract the archive exactly once:
 
     sudo groupadd --system melisis-hd
     sudo useradd --system --gid melisis-hd --home-dir /nonexistent \
@@ -196,20 +167,35 @@ the archive exactly once:
         -zxvf melisis-hd-1.0.0-linux-amd64.tar.gz -C /
 
 `--keep-old-files` refuses existing files. Extraction is not transactional.
-If it fails, stop and inspect the partially extracted paths.
+If it fails, stop and inspect the partially extracted paths before proceeding.
 
-Prepare runtime directories and files without overwriting anything:
+### 4. Initialize configuration and logs
 
-    sudo install -d -o root -g melisis-hd -m 0750 /etc/melisis-hd
-    sudo install -d -o root -g melisis-hd -m 0750 /var/log/melisis-hd
-    sudo install -o root -g melisis-hd -m 0640 /etc/melisis-hd/melisis.conf.example \
+Run this block once. It checks all three destinations as root before creating
+any runtime file. Stop if the block reports an error.
+
+    sudo sh -eu <<'INIT'
+    install -d -o root -g melisis-hd -m 0750 /etc/melisis-hd /var/log/melisis-hd
+    for path in /etc/melisis-hd/melisis.conf /var/log/melisis-hd/ban.log /var/log/melisis-hd/commands.log; do
+        if [ -e "$path" ] || [ -L "$path" ]; then
+            printf 'Initialization stopped: %s already exists\n' "$path" >&2
+            exit 1
+        fi
+    done
+    install -o root -g melisis-hd -m 0640 /etc/melisis-hd/melisis.conf.example \
         /etc/melisis-hd/melisis.conf
-    sudo install -o root -g melisis-hd -m 0660 /dev/null /var/log/melisis-hd/ban.log
-    sudo install -o root -g melisis-hd -m 0660 /dev/null /var/log/melisis-hd/commands.log
+    install -o root -g melisis-hd -m 0660 /dev/null /var/log/melisis-hd/ban.log
+    install -o root -g melisis-hd -m 0660 /dev/null /var/log/melisis-hd/commands.log
+    INIT
+
+After successful initialization, edit the active configuration:
+
     sudo editor /etc/melisis-hd/melisis.conf
 
-Review the bind IP, port and mode (only 0, 1 or 2), then validate and activate
-systemd explicitly:
+### 5. Activate the service
+
+The example sets `ip = 0.0.0.0`, `port = 22` and `mode = 0`. Review the bind address, port and
+mode before starting. Confirm a separate administrative SSH login succeeds.
 
     sudo systemd-analyze verify /etc/systemd/system/melisis-hd.service
     sudo systemctl daemon-reload
@@ -219,15 +205,20 @@ systemd explicitly:
 The unit grants only `CAP_NET_BIND_SERVICE`, so the service account can bind
 port 22 without running the honeypot as root.
 
-Fail2Ban is disabled by default. Set trusted `ignoreip` addresses in a local
-override before enabling it; never copy real administrative addresses into
-this repository. Validate before reload and verify the jail:
+### 6. Configure Fail2Ban
 
-    sudo editor /etc/fail2ban/jail.d/melisis-hd.local
-    sudo fail2ban-regex /var/log/melisis-hd/ban.log /etc/fail2ban/filter.d/melisis-hd.conf
-    sudo fail2ban-client -t
-    sudo systemctl reload fail2ban
-    sudo fail2ban-client status melisis-hd
+The distributed jail is disabled. Review trusted administrative addresses
+before enabling it. An `ignoreip` setting in Fail2Ban's `[DEFAULT]` section
+is inherited unless the jail overrides it. Leave it inherited when it already
+covers your management addresses. A jail-specific value replaces the list,
+so include every exclusion the jail should keep. To maintain shared exclusions,
+edit `ignoreip` under `[DEFAULT]` in a local file such as
+`/etc/fail2ban/jail.local`. Review the effect on all inheriting jails.
+
+Edit `/etc/fail2ban/jail.d/melisis-hd.local` and enable the jail:
+
+    [melisis-hd]
+    enabled = true
 
 The defaults are `maxretry=3`, `findtime=5m`, `bantime=24h`, all ports and all
 protocols. The counter counts ban events, not individual password attempts.
@@ -253,132 +244,47 @@ For an intentional DROP policy, create this optional local action as
     [Init?family=inet6]
     blocktype = DROP
 
-Then place the jail override in
-`/etc/fail2ban/jail.d/melisis-hd.local`, after reviewing trusted `ignoreip`:
+For DROP, add this line to the existing `[melisis-hd]` section of the local jail:
 
-    [melisis-hd]
     action = melisis-hd-iptables[name=MelisisHD, chain=INPUT, protocol=all]
 
 Fail2Ban 1.1.0 has family-specific parameter limitations; validate both IPv4
 and IPv6 rules on the target host. This optional action is not shipped in the
 release archive and the global `iptables.conf` files must remain untouched.
 
-### Optional privileged Fail2Ban integration test
+Check actual ban log records against the installed filter. A fresh, empty log
+produces no matches. Repeat the check after the honeypot records a ban event.
 
-The source repository includes `tests/fail2ban_integration_test.sh`.
-The binary release archive omits this script.
+    sudo fail2ban-regex /var/log/melisis-hd/ban.log /etc/fail2ban/filter.d/melisis-hd.conf
 
-In a controlled Linux validation environment, an administrator can run the
-isolated firewall test independently of build, installation and Go tests:
+After choosing the action, validate the configuration and apply it:
 
-    sudo tests/fail2ban_integration_test.sh reject
-    sudo tests/fail2ban_integration_test.sh drop
-
-The maintainer ran both modes successfully on Debian 13 with Fail2Ban 1.1.0
-and iptables using the nf_tables backend. Both runs verified IPv4 and IPv6
-rule installation, manual unban and chain removal.
-
-The test requires root, `unshare`, Fail2Ban 1.1.0, `iptables`, `ip6tables` and
-the corresponding kernel support. It creates one private network namespace,
-private Fail2Ban state and synthetic IPv4/IPv6 events, then verifies counters,
-actual INPUT-chain rules, unban behavior and temporary-chain cleanup. It does
-not invoke sudo internally, touch production Fail2Ban or firewall state, test
-packet traversal, or wait for the 24-hour expiry. Network namespaces do not
-isolate kernel modules, so ordinary firewall operations may trigger module
-autoloading; the test does not bypass kernel restrictions.
-
-### Log rotation policy
-
-Logrotate runs weekly, retains four rotations, compresses with delayed
-compression, and rotates above 50 MiB when logrotate runs; no service restart
-is intended.
-
-### Secondary method: build from reviewed source (developers)
-
-    cd melisis
-    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 \
-        go build -trimpath -o melisis-hd .
-    file melisis-hd
-    readelf -d melisis-hd
-
-Copy the reviewed result manually to /usr/local/bin/melisis-hd with owner
-root:root and mode 0755. This source procedure does not implement an installer
-or updater.
-
-## Configuration and systemd
-
-The configuration file contains:
-
-- ip: valid IPv4 or IPv6 bind address.
-- port: numeric TCP port from 1 through 65535.
-- mode: exactly 0, 1 or 2.
-
-Missing, empty or invalid values terminate startup with an error. Port 22 may
-conflict with a legitimate SSH service; do not disable that service to make
-the honeypot fit. Choose an available port or coordinate the network design.
-
-The unit grants only CAP_NET_BIND_SERVICE, allowing a non-root service account
-to bind privileged ports. It also applies filesystem, kernel, process,
-namespace, memory, address-family and resource hardening. Review the unit
-against the target Debian 13 kernel and systemd version.
-
-After manual installation and review:
-
-    sudo systemctl daemon-reload
-    sudo systemd-analyze verify /etc/systemd/system/melisis-hd.service
-    sudo systemctl enable melisis-hd.service
-    sudo systemctl start melisis-hd.service
-    sudo systemctl status melisis-hd.service
-    sudo journalctl -u melisis-hd.service -n 50 -f
-
-Stop it with:
-
-    sudo systemctl stop melisis-hd.service
-
-Never start melisis-hd as root.
-
-## Fail2Ban
-
-Ban records have this structure:
-
-    2026-12-30T06:15:32Z [BAN_MELISIS] IP: 192.0.2.15
-
-The default jail is disabled and uses maxretry = 3, findtime = 5m,
-bantime = 24h, protocol = all, polling and usedns = no. maxretry counts
-recorded ban events, not necessarily individual password attempts. The default
-action blocks all ports for the source address, subject to the actual
-iptables-nft or other supported backend.
-
-Validate before enabling:
-
-    sudo fail2ban-regex /var/log/melisis-hd/ban.log \
-        /etc/fail2ban/filter.d/melisis-hd.conf
     sudo fail2ban-client -t
-
-Enable the jail through a reviewed local override, then reload and inspect
-only that jail:
-
-Create a local override only after validation:
-
-    sudo sh -c 'printf "%s\n" "[melisis-hd]" "enabled = true" \
-        > /etc/fail2ban/jail.d/melisis-hd.local'
+    sudo systemctl enable --now fail2ban
     sudo systemctl reload fail2ban
-
-Then check the individual jail:
-
     sudo fail2ban-client status melisis-hd
+    sudo fail2ban-client get melisis-hd ignoreip
 
-To stop it temporarily:
+Confirm the effective exclusions before testing from a separate, non-trusted
+test address. While a ban is active, inspect the matching address family:
 
-    sudo fail2ban-client stop melisis-hd
+    sudo iptables -S INPUT
+    sudo iptables -S f2b-MelisisHD
+    sudo ip6tables -S INPUT
+    sudo ip6tables -S f2b-MelisisHD
 
-Stopping a running jail does not permanently disable it in configuration;
-remove or change the reviewed local override before the next Fail2Ban reload.
+Look for the INPUT jump and a source rule for the banned address with the
+selected target. Chains can be created on the first ban for each family.
+After a controlled test, use `fail2ban-client set melisis-hd unbanip ADDRESS`
+as an administrator with the test address and check that its rule disappears.
 
-Configure trusted administrative addresses using ignoreip in the local
-Fail2Ban policy. Failure to do so can lock out legitimate administration.
-Native nftables installations may require a different locally supported
-action; compatibility with every action implementation is not claimed.
+### 7. Check log rotation
+
+The archive installs the logrotate policy. Check configuration parsing without
+rotating logs and confirm that the host schedules logrotate:
+
+    sudo logrotate --debug /etc/logrotate.conf
+    systemctl list-timers --all logrotate.timer
 
 ## Logging and rotation
 
@@ -394,35 +300,42 @@ to be lossless while Melisis-HD and Fail2Ban are simultaneously active.
 
 ## Manual upgrade
 
-Back up configuration and preserve logs, then stop only affected components:
+Verify the new checksum and inspect the ten members as for a fresh install.
+Extract to an empty staging directory as an unprivileged user. Save private
+copies of the current executable, configuration, integration files and local
+overrides with their ownership and modes. Record which service and jail are
+enabled. Stop the affected service and its jail if active, then preserve the
+logs. Leave other jails running.
 
-    sudo cp -a /etc/melisis-hd /etc/melisis-hd.backup
-    sudo systemctl stop melisis-hd.service
-    sudo fail2ban-client stop melisis-hd
-
-Verify the new archive, inspect its contents, and manually replace only the
-reviewed executable and templates. Preserve the customized
-/etc/melisis-hd/melisis.conf and all historical logs. Do not blindly extract
-over an existing installation. Validate permissions, systemd and Fail2Ban
-before controlled reactivation:
-
-    sudo systemd-analyze verify /etc/systemd/system/melisis-hd.service
-    sudo fail2ban-client -t
-    sudo systemctl daemon-reload
-    sudo systemctl start melisis-hd.service
-    sudo systemctl reload fail2ban
-    sudo fail2ban-client status melisis-hd
-
-Do not stop the entire Fail2Ban service unnecessarily.
+Install the reviewed executable as root:root, mode 0755. Compare the staged
+templates with the installed versions and merge only intended changes. Keep
+the active configuration, local overrides and existing logs. Validate the
+unit and Fail2Ban configuration, reload systemd, then start the service and
+reload Fail2Ban as applicable. Verify service status, the listener, new log
+entries, effective exclusions and administrative SSH access.
 
 ## Migration from original Melisis
 
-Paths, executable, systemd unit, user/group, jail/filter names and action name
-all change. Mode 3 is removed. Check for port conflicts with the original
-installation and never execute the old binary to identify or migrate it.
+Keep the original installation and private backups available for rollback.
+Install Melisis-HD under its own account and paths on an unused listener.
+Translate the configuration to a supported mode and keep historical logs
+separate. Test the new listener and administrative SSH independently.
 
-Preserve original historical logs separately. Do not mix old timestamp-less
-records into the new ban.log; old logs may contain sensitive information.
+At cutover, stop and disable the original unit and disable its jail in local
+configuration. Validate and reload Fail2Ban. Confirm the intended port is
+free, update the Melisis-HD bind settings and restart its unit. Check the
+listener for each intended address family, ban-event logging and jail status.
+Verify an independent administrative login before closing the original session.
+
+## Rollback
+
+Stop the replacement service and disable its jail before reusing the listener.
+For an upgrade, restore the saved executable, configuration and integration
+files with their original permissions. For a migration, disable the replacement unit at boot and restore the previous
+listener and the original service and jail enablement. Preserve logs from
+both installations. Validate the restored configuration, reload systemd and
+Fail2Ban, start the intended service and verify its listener and administrative
+SSH access.
 
 ## Manual uninstallation
 
@@ -431,7 +344,10 @@ Fail2Ban overrides for orphaned references:
 
     sudo systemctl stop melisis-hd.service
     sudo systemctl disable melisis-hd.service
-    sudo fail2ban-client stop melisis-hd
+
+If the jail is active, run `sudo fail2ban-client stop melisis-hd`.
+After preserving backups, remove the four packaged documents listed above if
+no longer needed. Remove a local DROP action only if no other jail uses it.
 Check shared Fail2Ban files and local overrides for references before removing
 the filter, jail or logs. Do not automatically edit or delete shared files.
 Remove mandatory software and service integration files individually:
@@ -458,11 +374,26 @@ only after checking that no other resource uses them:
     sudo fail2ban-client -t
     sudo systemctl reload fail2ban
     sudo userdel melisis-hd
-    sudo groupdel melisis-hd
+
+Check whether the dedicated group still exists after account removal. If it
+remains unused, remove it with `sudo groupdel melisis-hd`. Retain the account
+and group while preserved files depend on their numeric IDs.
 
 Do not use wildcard or broad recursive deletion commands.
 
-## Testing
+## Build and test from the source repository
+
+Build the candidate archive from reviewed source (as an unprivileged user):
+
+    scripts/build-release.sh 1.0.0
+    tests/release_test.sh 1.0.0
+
+To use an output directory other than `dist/`, create it first:
+
+    RELEASE_DIR=$(mktemp -d /tmp/melisis-release.XXXXXX)
+    scripts/build-release.sh 1.0.0 "$RELEASE_DIR"
+    tests/release_test.sh 1.0.0 "$RELEASE_DIR"
+
 
 The minimum Go version is 1.26.2, as declared by melisis/go.mod. Run these
 commands from the repository root unless noted:
@@ -487,6 +418,30 @@ The Fail2Ban script requires fail2ban-regex. The logrotate script uses only
 temporary directories and an isolated state file. Optionally run Gitleaks
 locally before publication; do not upload repository data to an external
 service.
+
+### Optional privileged Fail2Ban integration test
+
+The source repository includes `tests/fail2ban_integration_test.sh`.
+The binary release archive omits this script.
+
+In a controlled Linux validation environment, an administrator can run the
+isolated firewall test independently of build, installation and Go tests:
+
+    sudo tests/fail2ban_integration_test.sh reject
+    sudo tests/fail2ban_integration_test.sh drop
+
+The maintainer ran both modes successfully on Debian 13 with Fail2Ban 1.1.0
+and iptables using the nf_tables backend. Both runs verified IPv4 and IPv6
+rule installation, manual unban and chain removal.
+
+The test requires root, `unshare`, Fail2Ban 1.1.0, `iptables`, `ip6tables` and
+the corresponding kernel support. It creates one private network namespace,
+private Fail2Ban state and synthetic IPv4/IPv6 events, then verifies counters,
+actual INPUT-chain rules, unban behavior and temporary-chain cleanup. It does
+not invoke sudo internally, touch production Fail2Ban or firewall state, test
+packet traversal, or wait for the 24-hour expiry. Network namespaces do not
+isolate kernel modules, so ordinary firewall operations may trigger module
+autoloading; the test does not bypass kernel restrictions.
 
 ## Security and license
 
