@@ -265,6 +265,9 @@ release archive and the global `iptables.conf` files must remain untouched.
 
 ### Optional privileged Fail2Ban integration test
 
+The source repository includes `tests/fail2ban_integration_test.sh`.
+The binary release archive omits this script.
+
 In a controlled Linux validation environment, an administrator can run the
 isolated firewall test independently of build, installation and Go tests:
 
@@ -283,6 +286,9 @@ not invoke sudo internally, touch production Fail2Ban or firewall state, test
 packet traversal, or wait for the 24-hour expiry. Network namespaces do not
 isolate kernel modules, so ordinary firewall operations may trigger module
 autoloading; the test does not bypass kernel restrictions.
+
+### Log rotation policy
+
 Logrotate runs weekly, retains four rotations, compresses with delayed
 compression, and rotates above 50 MiB when logrotate runs; no service restart
 is intended.

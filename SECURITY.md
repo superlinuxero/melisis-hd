@@ -79,6 +79,8 @@ confirmed IPv4 and IPv6 rule installation and removal for the default REJECT
 action and the optional administrator-managed DROP override. Actual packet
 traversal and automatic 24-hour ban expiry remain untested.
 
+A honeypot is not a guarantee against compromise.
+
 ## Firewall and Fail2Ban
 
 Melisis-HD never invokes firewall commands and never receives CAP_NET_ADMIN.
