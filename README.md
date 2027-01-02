@@ -443,8 +443,23 @@ packet traversal, or wait for the 24-hour expiry. Network namespaces do not
 isolate kernel modules, so ordinary firewall operations may trigger module
 autoloading; the test does not bypass kernel restrictions.
 
+## AI Disclaimer
+
+Due to my limited experience with the Go programming language,
+several artificial intelligence (AI) models have been used
+throughout the development of Melisis-HD to assist with coding,
+debugging, security hardening, documentation, testing, and
+validation.
+
+AI assistance was used as a development tool, not as a substitute
+for human judgment, technical review, or real-world testing.
+
+All final decisions regarding the project's design, security,
+functionality, and published releases remain my responsibility
+as the project maintainer.
+
 ## Security and license
 
 See SECURITY.md for the threat model, security controls and limitations.
 melisis-hd is GPL-3.0 software and preserves attribution to MrZkexe and the
-original Melisis project.
+original Melisis project: [https://github.com/MrZkexe/Melisis](https://github.com/MrZkexe/Melisis).
