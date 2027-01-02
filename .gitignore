@@ -29,10 +29,10 @@ melisis.conf.local
 .DS_Store
 .idea/
 .vscode/
-
 /melisis/melisis-hd
 
 # Internal development documentation
 /AGENTS.md
 /docs/PROGRESS.md
 /docs/ROADMAP.md
+/docs/MELISIS-HD_CONTEXTO_CHAT.md
